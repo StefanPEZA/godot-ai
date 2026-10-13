@@ -77,6 +77,12 @@ if (-not $uv) {
     exit 1
 }
 
+# uv writes progress and informational messages to stderr. Under Windows
+# PowerShell 5.1, `$ErrorActionPreference = 'Stop'` turns any native stderr
+# output into a terminating error even when uv succeeds (PowerShell 7.2+ no
+# longer does). Rely on the exit code for native commands instead.
+$ErrorActionPreference = 'Continue'
+
 if (-not (Test-Path -LiteralPath (Join-Path $repoRoot '.venv'))) {
     & uv venv .venv
     if ($LASTEXITCODE -ne 0) { throw "uv venv .venv failed" }
