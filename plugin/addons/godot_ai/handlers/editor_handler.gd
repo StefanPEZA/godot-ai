@@ -87,6 +87,10 @@ const VALID_LOG_SOURCES := ["plugin", "game", "editor", "all"]
 ## the sequence length (GameHelper.MAX_SEQUENCE_FRAMES) well inside this; the
 ## budget is the backstop for a frozen game loop, mirroring take_screenshot.
 const INPUT_SEQUENCE_TIMEOUT_SEC := 30.0
+## profile_capture's deferred budget is its sampling time plus this: frame
+## alignment, summarizing and the debugger round trip, with room for a slow
+## game. Mirrored by game.py's PROFILE_CAPTURE_OVERHEAD_SEC (client side wider).
+const PROFILE_CAPTURE_OVERHEAD_SEC := 10.0
 
 
 func get_logs(params: Dictionary) -> Dictionary:
@@ -1667,6 +1671,14 @@ func game_command(params: Dictionary) -> Dictionary:
 			"_deferred": true,
 			"_deferred_timeout_ms": int(INPUT_SEQUENCE_TIMEOUT_SEC * 1000.0),
 		}
+
+	## profile_capture samples for `seconds` before replying; its budget scales
+	## with the requested duration (clamped like the game side clamps it).
+	if op == "profile_capture":
+		var seconds := clampf(float(command_params.get("seconds", 3.0)), 0.25, 20.0)
+		var budget_sec := seconds + PROFILE_CAPTURE_OVERHEAD_SEC
+		_debugger_plugin.request_game_command(op, command_params, request_id, _connection, budget_sec)
+		return {"_deferred": true, "_deferred_timeout_ms": int(budget_sec * 1000.0)}
 
 	_debugger_plugin.request_game_command(op, command_params, request_id, _connection)
 	return McpDispatcher.DEFERRED_RESPONSE

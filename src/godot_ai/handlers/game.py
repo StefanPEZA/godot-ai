@@ -335,6 +335,36 @@ async def game_profiler_get(
     return await runtime.send_command("profiler_get", params)
 
 
+PROFILE_CAPTURE_MIN_SEC = 0.25
+PROFILE_CAPTURE_MAX_SEC = 20.0
+PROFILE_CAPTURE_MAX_TOP = 20
+## editor_handler.gd budgets `seconds + PROFILE_CAPTURE_OVERHEAD_SEC` (10s) for
+## the deferred reply; the client waits 5s longer so the plugin's attributed
+## timeout, not a transport timeout, is what a stuck capture reports.
+PROFILE_CAPTURE_OVERHEAD_SEC = 15.0
+
+
+async def game_profile_capture(
+    runtime: DirectRuntime,
+    seconds: float = 3.0,
+    top: int = 5,
+) -> dict:
+    """Sample the running game's frame times and counters for ``seconds``."""
+    if isinstance(seconds, bool) or not isinstance(seconds, (int, float)):
+        raise _invalid_params("seconds must be a number")
+    if not PROFILE_CAPTURE_MIN_SEC <= seconds <= PROFILE_CAPTURE_MAX_SEC:
+        raise _invalid_params(
+            f"seconds must be between {PROFILE_CAPTURE_MIN_SEC} and {PROFILE_CAPTURE_MAX_SEC}"
+        )
+    if isinstance(top, bool) or not isinstance(top, int) or not 1 <= top <= PROFILE_CAPTURE_MAX_TOP:
+        raise _invalid_params(f"top must be an integer between 1 and {PROFILE_CAPTURE_MAX_TOP}")
+    return await runtime.send_command(
+        "game_command",
+        {"op": "profile_capture", "params": {"seconds": float(seconds), "top": top}},
+        timeout=float(seconds) + PROFILE_CAPTURE_OVERHEAD_SEC,
+    )
+
+
 def _invalid_params(message: str) -> GodotCommandError:
     return GodotCommandError(code=ErrorCode.INVALID_PARAMS, message=message)
 

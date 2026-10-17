@@ -336,7 +336,7 @@ _ROLLUP_BLOCKS: tuple[tuple[str | None, str], ...] = (
         "                   next_frame, suspend, resume, profiler_start,\n"
         "                   profiler_stop, profiler_get, profiler_status,\n"
         "                   debugger_state/variables/step/continue/pause,\n"
-        "                   breakpoint_set/clear\n",
+        "                   breakpoint_set/clear, profile_capture\n",
     ),
     ("autoload", "  autoload_manage  list, add, remove\n"),
     (

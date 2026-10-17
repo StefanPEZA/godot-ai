@@ -755,3 +755,35 @@ func test_run_input_sequence_invalid_plan_replies_error() -> void:
 	await helper._run_input_sequence("req-seq-4", {"steps": []})
 	assert_eq(helper._last_game_command_reply.kind, "error",
 		"a plan error must surface as a game_command error")
+
+
+# ----- profile_capture -----
+
+func test_run_profile_capture_samples_frames_and_replies() -> void:
+	## The synchronous frame waiter makes every "frame" near-instant, so
+	## max_frames (not the duration) ends the capture.
+	var helper: GameHelper = _helper
+	helper._frame_waiter = func() -> void: pass
+	await helper._run_profile_capture("req-prof-1", {"seconds": 20.0, "top": 3, "max_frames": 40})
+	helper._frame_waiter = Callable()
+	var reply: Dictionary = helper._last_game_command_reply
+	assert_eq(reply.kind, "response")
+	var result: Dictionary = reply.result
+	assert_eq(result.op, "profile_capture")
+	assert_eq(result.frame_count, 40)
+	assert_eq(result.worst_frames.size(), 3)
+	assert_has_key(result, "frame_ms")
+	assert_has_key(result.frame_ms, "p95")
+	assert_has_key(result, "nodes")
+	assert_has_key(result.context, "vsync")
+	assert_eq(result.requested_seconds, 20.0)
+
+
+func test_run_profile_capture_clamps_duration_and_top() -> void:
+	var helper: GameHelper = _helper
+	helper._frame_waiter = func() -> void: pass
+	await helper._run_profile_capture("req-prof-2", {"seconds": 999, "top": 999, "max_frames": 30})
+	helper._frame_waiter = Callable()
+	var result: Dictionary = helper._last_game_command_reply.result
+	assert_eq(result.requested_seconds, GameHelper.PROFILE_MAX_SEC)
+	assert_eq(result.worst_frames.size(), 20, "top is capped at PROFILE_MAX_TOP; 30 frames available")

@@ -83,7 +83,7 @@ _FROZEN_NO_EXCLUSION_TEXT = (
     "                   next_frame, suspend, resume, profiler_start,\n"
     "                   profiler_stop, profiler_get, profiler_status,\n"
     "                   debugger_state/variables/step/continue/pause,\n"
-    "                   breakpoint_set/clear\n"
+    "                   breakpoint_set/clear, profile_capture\n"
     "  autoload_manage  list, add, remove\n"
     "  filesystem_manage read_text, write_text, import_get, import_set,\n"
     "                    reimport, scan, search, move, rename, remove\n"

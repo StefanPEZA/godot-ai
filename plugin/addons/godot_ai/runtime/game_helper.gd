@@ -474,6 +474,9 @@ func _handle_game_command(data: Array) -> void:
 			## screenshot capture paths.
 			_run_input_sequence(request_id, json.data)
 			return
+		"profile_capture":
+			_run_profile_capture(request_id, json.data)
+			return
 		_:
 			_reply_game_command_error(request_id, "Unknown game op: %s" % op)
 			return
@@ -1153,6 +1156,101 @@ func _run_input_sequence(request_id: String, params: Dictionary) -> void:
 		"applied": applied,
 		"actions_pressed_at_end": _actions_pressed_at_end(steps),
 	})
+
+
+## --- profile_capture: per-frame performance sampling ---
+
+const ProfileStats := preload("res://addons/godot_ai/runtime/profile_stats.gd")
+const PROFILE_MIN_SEC := 0.25
+const PROFILE_MAX_SEC := 20.0
+const PROFILE_MAX_TOP := 20
+## Upper bound on samples regardless of duration (20 s at 500 fps).
+const PROFILE_MAX_FRAMES := 10000
+
+
+## Sample Performance monitors every frame for `seconds`, then reply once with
+## frame-time percentiles, the worst frames and growth indicators. Frame time
+## is the wall-clock gap between consecutive process_frame signals, so it
+## includes rendering and any vsync / max_fps wait.
+func _run_profile_capture(request_id: String, params: Dictionary) -> void:
+	var seconds := clampf(float(params.get("seconds", 3.0)), PROFILE_MIN_SEC, PROFILE_MAX_SEC)
+	var top := clampi(int(params.get("top", 5)), 1, PROFILE_MAX_TOP)
+	var max_frames := clampi(int(params.get("max_frames", PROFILE_MAX_FRAMES)), 1, PROFILE_MAX_FRAMES)
+	var tree := get_tree()
+	if tree == null:
+		_reply_profile_error(request_id, "No SceneTree available for profile_capture")
+		return
+	var viewport_rid := get_viewport().get_viewport_rid()
+	RenderingServer.viewport_set_measure_render_time(viewport_rid, true)
+	var samples := {
+		"frame_ms": [], "at_ms": [], "process_ms": [], "physics_ms": [], "gpu_ms": [],
+		"cpu_render_ms": [], "draw_calls": [], "objects": [], "primitives": [], "nodes": [],
+		"orphans": [], "memory_static": [],
+	}
+	## Align to a frame boundary so the first gap is a whole frame.
+	await _profile_wait_frame(tree)
+	var start_us := Time.get_ticks_usec()
+	var last_us := start_us
+	var end_us := start_us + int(seconds * 1000000.0)
+	while samples.frame_ms.size() < max_frames:
+		await _profile_wait_frame(tree)
+		var now_us := Time.get_ticks_usec()
+		samples.frame_ms.append((now_us - last_us) / 1000.0)
+		samples.at_ms.append((now_us - start_us) / 1000.0)
+		last_us = now_us
+		samples.process_ms.append(Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0)
+		samples.physics_ms.append(Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0)
+		samples.gpu_ms.append(RenderingServer.viewport_get_measured_render_time_gpu(viewport_rid))
+		samples.cpu_render_ms.append(RenderingServer.viewport_get_measured_render_time_cpu(viewport_rid))
+		samples.draw_calls.append(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))
+		samples.objects.append(Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME))
+		samples.primitives.append(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME))
+		samples.nodes.append(Performance.get_monitor(Performance.OBJECT_NODE_COUNT))
+		samples.orphans.append(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))
+		samples.memory_static.append(Performance.get_monitor(Performance.MEMORY_STATIC))
+		if now_us >= end_us:
+			break
+	RenderingServer.viewport_set_measure_render_time(viewport_rid, false)
+	var duration_ms := (last_us - start_us) / 1000.0
+	var result := ProfileStats.summarize(samples, duration_ms, top, _profile_context())
+	result["requested_seconds"] = seconds
+	result["source"] = "game"
+	result["op"] = "profile_capture"
+	_last_game_command_reply = {"kind": "response", "op": "profile_capture", "result": result}
+	if EngineDebugger.is_active():
+		EngineDebugger.send_message("mcp:game_command_response",
+			[request_id, JSON.stringify(_variant_to_json(result))])
+
+
+func _profile_wait_frame(tree: SceneTree) -> void:
+	if _frame_waiter.is_valid():
+		await _frame_waiter.call()
+	else:
+		await tree.process_frame
+
+
+func _profile_context() -> Dictionary:
+	var window_id := DisplayServer.MAIN_WINDOW_ID
+	var vsync_mode := DisplayServer.window_get_vsync_mode(window_id)
+	return {
+		"vsync": vsync_mode != DisplayServer.VSYNC_DISABLED,
+		"vsync_mode": vsync_mode,
+		"refresh_rate": snapped(DisplayServer.screen_get_refresh_rate(), 0.01),
+		"max_fps": Engine.max_fps,
+		"physics_ticks_per_second": Engine.physics_ticks_per_second,
+		"time_scale": Engine.time_scale,
+		"low_processor_mode": OS.low_processor_usage_mode,
+		"focused": DisplayServer.window_is_focused(window_id),
+		"tree_paused": get_tree().paused if get_tree() != null else false,
+		"rendering_method": RenderingServer.get_current_rendering_method(),
+		"debug_build": OS.is_debug_build(),
+	}
+
+
+func _reply_profile_error(request_id: String, message: String) -> void:
+	_last_game_command_reply = {"kind": "error", "op": "profile_capture", "message": message}
+	if EngineDebugger.is_active():
+		EngineDebugger.send_message("mcp:game_command_error", [request_id, message])
 
 
 ## Distinct actions the sequence touched that are still held at the end, so the
