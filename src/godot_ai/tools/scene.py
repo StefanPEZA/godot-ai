@@ -15,7 +15,8 @@ from godot_ai.tools._meta_tool import register_manage_tool
 
 _DESCRIPTION = """\
 Scene authoring (create, inherit, instantiate, save_as, close a scene tab, list
-open roots, validate skinned-mesh skeleton bindings).
+open roots, validate skinned-mesh skeleton bindings, diff against the saved
+file, checkpoint/restore).
 
 Resource form: ``godot://scene/current`` and ``godot://scene/hierarchy``
 — prefer for active-session reads.
@@ -63,6 +64,30 @@ Ops:
         imported asset (.glb/.gltf/.fbx/.blend) to check that file. Issues
         carry mesh_path, skeleton_path, resolved_type, the asset's import
         suffix settings, and a fix hint. Read-only.
+  • diff(checkpoint_id="")
+        What changed in the edited scene, at saved-data level, against its
+        saved file (default) or a checkpoint: nodes added/removed (paths
+        relative to the scene root, "." = root), changed nodes with
+        per-property old/new values ("<default>" = not stored), type and
+        instance changes, groups, connections_added/removed. Against a
+        checkpoint it also reports each checkpointed file as
+        unchanged/modified/deleted/created. A renamed node shows as removed
+        + added. Read-only; has_changes is the quick answer.
+  • checkpoint(name="", files=[], include_scene=True)
+        Snapshot before a risky multi-step edit: the edited scene's current
+        in-memory state (unsaved edits included) plus copies of the listed
+        res:// files — e.g. scripts about to be patched, which editor undo
+        cannot revert. Stored in user:// (the 20 newest are kept). Returns
+        checkpoint_id. Does not touch the project.
+  • checkpoint_list()
+        Saved checkpoints, newest first.
+  • checkpoint_restore(checkpoint_id)
+        Put the checkpoint back: writes the scene snapshot to the scene file
+        and reloads it if open (unsaved edits are replaced), rewrites the
+        checkpointed files, and deletes listed files that did not exist at
+        checkpoint time. First takes a safety checkpoint of everything it
+        overwrites (safety_checkpoint_id — restore it to undo the restore).
+        Clears the scene's editor undo history.
 """
 
 
@@ -158,6 +183,10 @@ def register_scene_tools(mcp: FastMCP, *, include_non_core: bool = True) -> None
             "close": scene_handlers.scene_close,
             "get_roots": scene_handlers.scene_get_roots,
             "skins_validate": scene_handlers.scene_skins_validate,
+            "diff": scene_handlers.scene_diff,
+            "checkpoint": scene_handlers.scene_checkpoint,
+            "checkpoint_list": scene_handlers.scene_checkpoint_list,
+            "checkpoint_restore": scene_handlers.scene_checkpoint_restore,
         },
         read_resource_forms={
             ## get_roots lists root nodes of every open scene; the
@@ -167,5 +196,12 @@ def register_scene_tools(mcp: FastMCP, *, include_non_core: bool = True) -> None
             ## Diagnostic that walks and may instantiate a scene file; no
             ## resource counterpart.
             "skins_validate": None,
+            ## Diffs and the checkpoint store are per-call computations over
+            ## editor-local state; no fixed resource URI fits.
+            "diff": None,
+            "checkpoint_list": None,
+            ## checkpoint writes only to user://, never the project, so it is
+            ## deliberately not require_writable-gated and lints as a read.
+            "checkpoint": None,
         },
     )

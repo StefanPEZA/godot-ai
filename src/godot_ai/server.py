@@ -266,7 +266,8 @@ _ROLLUP_BLOCKS: tuple[tuple[str | None, str], ...] = (
     (
         "scene",
         "  scene_manage     create, inherit, instantiate, save_as, close, get_roots,\n"
-        "                   skins_validate\n",
+        "                   skins_validate, diff, checkpoint, checkpoint_list,\n"
+        "                   checkpoint_restore\n",
     ),
     (
         "node",

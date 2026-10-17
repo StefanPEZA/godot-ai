@@ -74,7 +74,9 @@ HANDLERS_DIR = Path(__file__).resolve().parents[2] / "plugin" / "addons" / "godo
 ## Script-debugger ops add one state-conflict site (a debugger op that needs a
 ## break while the game is running but not stopped in the debugger); no
 ## specific code describes that precondition.
-INVALID_PARAMS_CEILING = 146
+## Scene checkpoints add one site mirroring save_scene's never-saved-scene
+## rejection (a checkpoint needs a scene file to restore into).
+INVALID_PARAMS_CEILING = 147
 
 ## Each new code should be used at least somewhere; a regression where a
 ## refactor accidentally drops every use of a code is exactly the kind of

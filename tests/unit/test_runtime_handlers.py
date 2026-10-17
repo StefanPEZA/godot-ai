@@ -2523,6 +2523,56 @@ async def test_scene_skins_validate_handler_forwards_path():
     assert client.calls[-1]["params"] == {"path": "res://robot.glb"}
 
 
+async def test_scene_checkpoint_handler_defaults():
+    client = StubClient()
+    runtime = DirectRuntime(registry=SessionRegistry(), client=client)
+    await scene_handlers.scene_checkpoint(runtime)
+    last = client.calls[-1]
+    assert last["command"] == "scene_checkpoint"
+    assert last["params"] == {"name": "", "files": [], "include_scene": True}
+    # Packing + saving a large scene is synchronous editor work.
+    assert last["timeout"] == 30.0
+
+
+async def test_scene_checkpoint_runs_while_playing():
+    # The checkpoint store is user://, not the project: a playing editor must
+    # not block taking one.
+    client = StubClient()
+    client.live_readiness = "playing"
+    registry = SessionRegistry()
+    registry.register(_make_session("playing-cp", readiness="playing"))
+    runtime = DirectRuntime(registry=registry, client=client)
+    await scene_handlers.scene_checkpoint(runtime, name="before", files=["res://a.gd"])
+    assert client.calls[-1]["params"] == {
+        "name": "before",
+        "files": ["res://a.gd"],
+        "include_scene": True,
+    }
+
+
+async def test_scene_checkpoint_restore_is_gated_while_importing():
+    from godot_ai.godot_client.client import GodotCommandError
+
+    client = StubClient()
+    client.live_readiness = "importing"
+    registry = SessionRegistry()
+    registry.register(_make_session("importing-cp", readiness="importing"))
+    runtime = DirectRuntime(registry=registry, client=client)
+    with pytest.raises(GodotCommandError):
+        await scene_handlers.scene_checkpoint_restore(runtime, checkpoint_id="cp_1")
+    assert not [c for c in client.calls if c["command"] == "scene_checkpoint_restore"]
+
+
+async def test_scene_diff_handler_omits_empty_checkpoint():
+    client = StubClient()
+    runtime = DirectRuntime(registry=SessionRegistry(), client=client)
+    await scene_handlers.scene_diff(runtime)
+    assert client.calls[-1]["command"] == "scene_diff"
+    assert client.calls[-1]["params"] == {}
+    await scene_handlers.scene_diff(runtime, checkpoint_id="cp_1")
+    assert client.calls[-1]["params"] == {"checkpoint_id": "cp_1"}
+
+
 async def test_current_scene_resource_data_handler():
     runtime = DirectRuntime(registry=SessionRegistry(), client=StubClient())
     result = await scene_handlers.current_scene_resource_data(runtime)

@@ -29,6 +29,44 @@ async def scene_skins_validate(runtime: DirectRuntime, path: str = "") -> dict:
     return await runtime.send_command("validate_skins", params)
 
 
+# Packing and saving a large scene (and copying its files) runs synchronously
+# in the editor; restore also reloads the scene before replying.
+_CHECKPOINT_TIMEOUT = 30.0
+
+
+async def scene_checkpoint(
+    runtime: DirectRuntime,
+    name: str = "",
+    files: list[str] | None = None,
+    include_scene: bool = True,
+) -> dict:
+    # Writes only to the editor's user:// checkpoint store, never the project,
+    # so it is not readiness-gated: a checkpoint is wanted most mid-workflow.
+    return await runtime.send_command(
+        "scene_checkpoint",
+        {"name": name, "files": files or [], "include_scene": include_scene},
+        timeout=_CHECKPOINT_TIMEOUT,
+    )
+
+
+async def scene_checkpoint_list(runtime: DirectRuntime) -> dict:
+    return await runtime.send_command("scene_checkpoint_list")
+
+
+async def scene_checkpoint_restore(runtime: DirectRuntime, checkpoint_id: str) -> dict:
+    await require_writable_async(runtime)
+    return await runtime.send_command(
+        "scene_checkpoint_restore",
+        {"checkpoint_id": checkpoint_id},
+        timeout=_CHECKPOINT_TIMEOUT,
+    )
+
+
+async def scene_diff(runtime: DirectRuntime, checkpoint_id: str = "") -> dict:
+    params: dict = {"checkpoint_id": checkpoint_id} if checkpoint_id else {}
+    return await runtime.send_command("scene_diff", params, timeout=_CHECKPOINT_TIMEOUT)
+
+
 async def scene_create(
     runtime: DirectRuntime,
     path: str,
