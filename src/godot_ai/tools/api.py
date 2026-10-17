@@ -38,9 +38,11 @@ Ops:
         filters (list or comma string); class_name scopes like the prefix.
         Results carry kind, class, name, and signature / type / value;
         editor_only marks EditorPlugin-side API. `renames` lists Godot 3 ->
-        Godot 4 replacements when the query is a Godot 3 name (KinematicBody,
-        instance, yield, rect_position, deg2rad, ...) — check it before
-        writing code from memory.
+        Godot 4 replacements for the query or any code-like word in it
+        (KinematicBody2D, instance, yield, rect_position, OS.get_ticks_msec,
+        ...); Godot 3 names are also searched under their Godot 4 names
+        (`rewritten_query`, ranked below literal matches). Check renames
+        before writing code from memory.
 """
 
 

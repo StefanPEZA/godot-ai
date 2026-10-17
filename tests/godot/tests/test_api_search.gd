@@ -155,6 +155,59 @@ func test_moved_member_matches_bare_name() -> void:
 	assert_eq(data.renames[0].godot4, "Time.get_ticks_msec()")
 
 
+func _godot3_names(renames: Array) -> Array:
+	var out := []
+	for hint: Dictionary in renames:
+		out.append(hint.godot3)
+	return out
+
+
+func test_mixed_godot3_query_gets_per_word_renames_and_results() -> void:
+	var data := _search({"query": "KinematicBody2D move_and_slide", "limit": 5})
+	var olds := _godot3_names(data.renames)
+	assert_contains(olds, "KinematicBody2D")
+	assert_contains(olds, "move_and_slide")
+	assert_eq(data.rewritten_query, "CharacterBody2D move_and_slide")
+	assert_eq(data.results[0].class, "CharacterBody2D")
+	assert_eq(data.results[0].name, "move_and_slide")
+
+
+func test_dotted_godot3_query_scopes_to_the_renamed_class() -> void:
+	var data := _search({"query": "KinematicBody2D.move_and_slide()", "limit": 3})
+	assert_eq(data.scope_class, "CharacterBody2D")
+	assert_eq(data.results[0].name, "move_and_slide")
+	assert_eq(data.results[0].class, "CharacterBody2D")
+
+
+func test_moved_member_is_rewritten_to_its_new_class() -> void:
+	assert_eq(ApiSearch.rewrite_godot3("OS.get_ticks_msec"), "Time.get_ticks_msec")
+	var data := _search({"query": "OS.get_ticks_msec", "limit": 1})
+	assert_eq(data.results[0].class, "Time")
+	assert_eq(data.results[0].name, "get_ticks_msec")
+
+
+func test_valid_godot4_names_are_not_hijacked() -> void:
+	## Window.mode is Window's real property, not RigidBody's old `mode`.
+	var data := _search({"query": "Window.mode", "limit": 3})
+	assert_false("mode" in _godot3_names(data.renames))
+	assert_false(data.has("rewritten_query"))
+	assert_eq(data.results[0].class, "Window")
+	assert_eq(ApiSearch.rewrite_godot3("Window.mode"), "Window.mode")
+
+
+func test_prose_words_do_not_trigger_renames() -> void:
+	var data := _search({"query": "camera follow player"})
+	assert_eq(data.renames, [])
+	assert_false(data.has("rewritten_query"))
+
+
+func test_literal_results_still_outrank_rewrites() -> void:
+	## A query that is already valid Godot 4 keeps its literal ranking.
+	var data := _search({"query": "CharacterBody2D move_and_slide", "limit": 1})
+	assert_false(data.has("rewritten_query"))
+	assert_eq(data.results[0].name, "move_and_slide")
+
+
 func test_every_rename_target_exists_in_this_engine() -> void:
 	var missing := []
 	for entry: Dictionary in Renames.RENAMES:

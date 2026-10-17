@@ -53,6 +53,9 @@ static var _names := PackedStringArray()
 ## "globalPosition" and "global_position" alike.
 static var _compact := PackedStringArray()
 static var _editor_api := {}
+## Lowercase member names (every kind but class), for "is this still a valid
+## Godot 4 name" checks on rename candidates.
+static var _member_names := {}
 static var _indexed_class_count := -1
 
 
@@ -61,9 +64,31 @@ static var _indexed_class_count := -1
 static func search(query: String, kinds: Array, scope_class: String, limit: int, include_scripts: bool) -> Dictionary:
 	_ensure_index()
 	var parsed := parse_query(query)
+	var tokens: PackedStringArray = parsed.tokens
+	var q_compact: String = parsed.compact
+	## Scored query forms: [tokens, compact, weight]. The literal query, its
+	## synonym form, and its Godot 4 rewrite (+ that rewrite's synonym form).
+	var variants: Array = [[tokens, q_compact, 1.0]]
+	var synonyms := synonym_tokens(tokens)
+	if not synonyms.is_empty():
+		variants.append([synonyms, "".join(synonyms), SYNONYM_WEIGHT])
+	var rewritten := rewrite_godot3(query)
+	var rewritten_parsed := {}
+	if rewritten != query:
+		rewritten_parsed = parse_query(rewritten)
+		variants.append([rewritten_parsed.tokens, rewritten_parsed.compact, RENAME_WEIGHT])
+		var rewritten_synonyms := synonym_tokens(rewritten_parsed.tokens)
+		if not rewritten_synonyms.is_empty():
+			variants.append([rewritten_synonyms, "".join(rewritten_synonyms), RENAME_WEIGHT * SYNONYM_WEIGHT])
 	var scope := scope_class
-	if scope.is_empty() and not parsed.class_hint.is_empty():
-		scope = parsed.class_hint
+	if scope.is_empty():
+		## A rename that rewrote the class part wins over the literal prefix:
+		## "KinematicBody2D.move_and_slide" scopes to CharacterBody2D, and
+		## "OS.get_ticks_msec" to Time even though OS still exists.
+		if not rewritten_parsed.is_empty() and not rewritten_parsed.class_hint.is_empty():
+			scope = rewritten_parsed.class_hint
+		elif not parsed.class_hint.is_empty():
+			scope = parsed.class_hint
 	var allowed_classes := {}
 	if not scope.is_empty():
 		var current := scope
@@ -75,19 +100,17 @@ static func search(query: String, kinds: Array, scope_class: String, limit: int,
 		kind_mask[KINDS.find(str(kind_name))] = true
 
 	var scored: Array = []
-	var tokens: PackedStringArray = parsed.tokens
-	var q_compact: String = parsed.compact
-	var alt_tokens := synonym_tokens(tokens)
-	var alt_compact := "".join(alt_tokens)
 	if not q_compact.is_empty():
 		for i: int in _names.size():
 			if not kind_mask.is_empty() and not kind_mask.has(int(_kinds[i])):
 				continue
 			if not allowed_classes.is_empty() and not allowed_classes.has(_classes[i]):
 				continue
-			var score := _score(i, q_compact, tokens)
-			if not alt_tokens.is_empty():
-				score = maxf(score, _score(i, alt_compact, alt_tokens) * SYNONYM_WEIGHT)
+			var score := 0.0
+			for variant: Array in variants:
+				if str(variant[1]).is_empty():
+					continue
+				score = maxf(score, _score(i, variant[1], variant[0]) * float(variant[2]))
 			if score > 0.0:
 				scored.append([score, i])
 		if scored.size() < limit and q_compact.length() >= FUZZY_MIN_QUERY:
@@ -128,6 +151,8 @@ static func search(query: String, kinds: Array, scope_class: String, limit: int,
 	}
 	if not scope.is_empty():
 		out["scope_class"] = scope
+	if rewritten != query:
+		out["rewritten_query"] = rewritten
 	return out
 
 
@@ -225,18 +250,48 @@ static func _count_contained(haystack: String, tokens: PackedStringArray) -> int
 	return count
 
 
-## Rename hints whose Godot 3 name matches the query exactly (case-insensitive,
-## with or without a "Class." prefix or call parens).
+## Kinds whose Godot 4 target is a ClassDB name the search can look up.
+const _REWRITABLE_KINDS: Array[String] = ["class", "method", "property", "signal", "constant"]
+const RENAME_WEIGHT := 0.9
+
+
+## Rename hints for the query as a whole ("yield", "move and slide",
+## "PackedScene.instance()") and for each identifier-like word in it
+## ("KinematicBody2D move_and_slide" -> both renames).
 static func rename_matches(query: String) -> Array:
 	## "move and slide" and "move_and_slide" name the same Godot 3 member.
-	var q := query.strip_edges().replace("()", "").to_lower().replace(" ", "_")
-	var member := q.get_slice(".", q.get_slice_count(".") - 1)
+	_ensure_index()
+	## [term, original-case term, head class] — the whole query is trusted as
+	## asked; per-word terms are checked against the Godot 4 API first.
+	var terms: Array = [[query.strip_edges().replace("()", "").to_lower().replace(" ", "_"), "", ""]]
+	for word: String in _query_words(query):
+		if not _is_identifier_like(word):
+			continue
+		terms.append([word.to_lower(), word, ""])
+		if word.contains("."):
+			var parts := word.split(".", false)
+			for p: int in parts.size():
+				terms.append([parts[p].to_lower(), parts[p], parts[0] if p > 0 else ""])
+	var matched := {}
 	var out: Array = []
-	for entry: Dictionary in Renames.RENAMES:
+	for index: int in Renames.RENAMES.size():
+		var entry: Dictionary = Renames.RENAMES[index]
 		var old: String = str(entry.old).to_lower()
 		var old_member := old.get_slice(".", old.get_slice_count(".") - 1)
-		if q != old and member != old and q != old_member:
+		var hit := false
+		for term_info: Array in terms:
+			var term: String = term_info[0]
+			## Whole terms only: a dotted word's member part is its own guarded
+			## term, so "Window.mode" is checked against Window first.
+			if term != old and term != old_member:
+				continue
+			if not str(term_info[1]).is_empty() and _still_valid_elsewhere(entry, term_info[1], term_info[2]):
+				continue
+			hit = true
+			break
+		if not hit or matched.has(index):
 			continue
+		matched[index] = true
 		var hint := {"godot3": entry.old, "godot4": entry.new, "kind": entry.kind}
 		if entry.has("class"):
 			hint["class"] = entry["class"]
@@ -251,6 +306,93 @@ static func rename_matches(query: String) -> Array:
 		hint["verified"] = rename_target_exists(entry)
 		out.append(hint)
 	return out
+
+
+## The query with identifier-like Godot 3 names replaced by their Godot 4
+## ClassDB names: "KinematicBody2D.move_and_slide" ->
+## "CharacterBody2D.move_and_slide", "OS.get_ticks_msec" ->
+## "Time.get_ticks_msec". Returns the query unchanged when nothing applies.
+static func rewrite_godot3(query: String) -> String:
+	_ensure_index()
+	var words := _query_words(query)
+	var changed := false
+	for w: int in words.size():
+		var word := words[w]
+		if not _is_identifier_like(word):
+			continue
+		var whole := _rewrite_term(word, true)
+		if whole != word:
+			words[w] = whole
+			changed = true
+			continue
+		var parts := word.split(".")
+		var parts_changed := false
+		for p: int in parts.size():
+			## Members are checked against the (already rewritten) head class.
+			var replaced := _rewrite_term(parts[p], false, parts[0] if p > 0 else "")
+			if replaced != parts[p]:
+				parts[p] = replaced
+				parts_changed = true
+		if parts_changed:
+			words[w] = ".".join(parts)
+			changed = true
+	return " ".join(words) if changed else query
+
+
+## One name -> its Godot 4 ClassDB name. `allow_dotted` matches moved members
+## written in full ("OS.get_ticks_msec"); single parts match undotted entries.
+static func _rewrite_term(term: String, allow_dotted: bool, head_class: String = "") -> String:
+	var lower := term.to_lower()
+	for entry: Dictionary in Renames.RENAMES:
+		if not str(entry.kind) in _REWRITABLE_KINDS or not rename_target_exists(entry):
+			continue
+		var old: String = str(entry.old).to_lower()
+		if old.contains(".") != allow_dotted or lower != old:
+			continue
+		if _still_valid_elsewhere(entry, term, head_class):
+			continue
+		if entry.kind == "class":
+			return str(entry["class"])
+		if old.contains("."):
+			return "%s.%s" % [entry["class"], entry.member]
+		return str(entry.member)
+	return term
+
+
+## True when `term` is a working Godot 4 name with its own meaning, so a Godot 3
+## rename must not hijack it: "Window.mode" is Window's real property, not
+## RigidBody's old `mode`. Renames that keep the name (move_and_slide, whose
+## arguments changed) still apply — that change is the point of the hint.
+static func _still_valid_elsewhere(entry: Dictionary, term: String, head_class: String) -> bool:
+	var target: String = str(entry.get("member", entry.get("class", "")))
+	if target.to_lower() == term.to_lower():
+		return false
+	if entry.kind == "class" or head_class.is_empty() and term != term.to_lower() and not term.contains("_"):
+		return ClassDB.class_exists(term)
+	if not head_class.is_empty() and ClassDB.class_exists(head_class):
+		return _class_has_member(head_class, term)
+	return _member_names.has(term.to_lower())
+
+
+static func _class_has_member(cls: String, member: String) -> bool:
+	if ClassDB.class_has_method(cls, member) or ClassDB.class_has_signal(cls, member) \
+			or ClassDB.class_has_integer_constant(cls, member):
+		return true
+	for prop: Dictionary in ClassDB.class_get_property_list(cls):
+		if prop.name == member:
+			return true
+	return false
+
+
+static func _query_words(query: String) -> PackedStringArray:
+	return query.strip_edges().replace("()", "").split(" ", false)
+
+
+## CamelCase, snake_case, Class.member or call syntax: the query names code.
+## Plain lowercase words ("camera follow player") are prose and are left
+## alone, so English queries don't collect rename noise.
+static func _is_identifier_like(word: String) -> bool:
+	return word.contains("_") or word.contains(".") or word.contains("(") or word != word.to_lower()
 
 
 ## Whether a rename's ClassDB target exists in this engine. GDScript-level
@@ -307,6 +449,8 @@ static func describe(i: int, score: float) -> Dictionary:
 			for prop: Dictionary in ClassDB.class_get_property_list(cls, true):
 				if prop.name == name:
 					entry["type"] = type_name(prop)
+					if int(prop.hint) in [PROPERTY_HINT_ENUM, PROPERTY_HINT_FLAGS] and not str(prop.hint_string).is_empty():
+						entry["options"] = str(prop.hint_string).left(300)
 					break
 		_KIND_SIGNAL:
 			var signal_info := ClassDB.class_get_signal(cls, name)
@@ -372,6 +516,7 @@ static func _ensure_index() -> void:
 	_names = PackedStringArray()
 	_compact = PackedStringArray()
 	_editor_api = {}
+	_member_names = {}
 	for cls: String in class_list:
 		if not ClassDB.is_class_exposed(cls):
 			continue
@@ -398,6 +543,8 @@ static func _add(kind: int, cls: String, name: String) -> void:
 	_classes.append(cls)
 	_names.append(name)
 	_compact.append(name.to_lower().replace("_", ""))
+	if kind != _KIND_CLASS:
+		_member_names[name.to_lower()] = true
 
 
 static func index_size() -> int:
