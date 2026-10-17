@@ -115,3 +115,43 @@ async def project_settings_resource_data(runtime: DirectRuntime) -> dict:
         else:
             settings[key] = value
     return {"settings": settings, "errors": errors if errors else None}
+
+
+async def project_localization_get(runtime: DirectRuntime) -> dict:
+    return await runtime.send_command("localization_get")
+
+
+# Writing a CSV reimports it synchronously into per-locale .translation files.
+_LOCALIZATION_WRITE_TIMEOUT = 30.0
+
+
+async def project_localization_csv_write(
+    runtime: DirectRuntime,
+    path: str,
+    entries: dict[str, dict[str, str]],
+    register: bool = True,
+) -> dict:
+    await require_writable_async(runtime)
+    return await runtime.send_command(
+        "localization_write_csv",
+        {"path": path, "entries": entries, "register": register},
+        timeout=_LOCALIZATION_WRITE_TIMEOUT,
+    )
+
+
+async def project_localization_register(
+    runtime: DirectRuntime, paths: list[str] | str, enabled: bool = True
+) -> dict:
+    await require_writable_async(runtime)
+    return await runtime.send_command(
+        "localization_register", {"paths": paths, "enabled": enabled}
+    )
+
+
+async def project_localization_set_locale(
+    runtime: DirectRuntime, locale: str = "", setting: str = "test"
+) -> dict:
+    await require_writable_async(runtime)
+    return await runtime.send_command(
+        "localization_set_locale", {"locale": locale, "setting": setting}
+    )

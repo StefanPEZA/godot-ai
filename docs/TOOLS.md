@@ -27,7 +27,7 @@ The inventory covers all built-in groups. You can disable groups or install
 
 <!-- BEGIN generated inventory -->
 
-**47 tools** (19 named, 28 grouped) · **224 operations** · **21 resources**
+**47 tools** (19 named, 28 grouped) · **232 operations** · **21 resources**
 
 ## Named tools
 
@@ -72,9 +72,9 @@ The inventory covers all built-in groups. You can disable groups or install
 | `input_map_manage` | `add_action`, `bind_event`, `ensure_action`, `ensure_binding`, `list`, `remove_action` |
 | `material_manage` | `apply_preset`, `apply_to_node`, `assign`, `create`, `get`, `inspect_surfaces`, `list`, `set_param`, `set_shader_param`, `shader_create`, `shader_get`, `shader_patch`, `shader_validate`, `visual_shader_create_graph`, `visual_shader_edit`, `visual_shader_get`, `visual_shader_node_catalog` |
 | `navigation_manage` | `bake`, `path_get` |
-| `node_manage` | `add_to_group`, `delete`, `duplicate`, `get_children`, `get_groups`, `move`, `remove_from_group`, `rename`, `reparent`, `set_editable_children` |
+| `node_manage` | `add_to_group`, `bone_attach`, `delete`, `duplicate`, `get_children`, `get_groups`, `move`, `remove_from_group`, `rename`, `reparent`, `set_editable_children`, `skeleton_bones`, `skeleton_reset_pose`, `skeleton_set_pose` |
 | `particle_manage` | `apply_preset`, `create`, `get`, `restart`, `set_draw_pass`, `set_main`, `set_process` |
-| `project_manage` | `set_main_scene`, `settings_get`, `settings_set`, `stop` |
+| `project_manage` | `localization_csv_write`, `localization_get`, `localization_register`, `localization_set_locale`, `set_main_scene`, `settings_get`, `settings_set`, `stop` |
 | `resource_manage` | `assign`, `create`, `curve_set_points`, `environment_create`, `get_info`, `gradient_texture_create`, `inspect`, `load`, `mesh_surface_formats`, `multimesh_set_instances`, `noise_texture_create`, `physics_shape_autofit`, `physics_shape_generate`, `search`, `set_properties`, `sprite_frames_create` |
 | `scene_manage` | `checkpoint`, `checkpoint_list`, `checkpoint_restore`, `close`, `create`, `diff`, `get_roots`, `inherit`, `instantiate`, `save_as`, `skins_validate` |
 | `script_manage` | `detach`, `find_symbols`, `read` |

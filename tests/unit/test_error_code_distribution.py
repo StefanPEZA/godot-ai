@@ -76,7 +76,9 @@ HANDLERS_DIR = Path(__file__).resolve().parents[2] / "plugin" / "addons" / "godo
 ## specific code describes that precondition.
 ## Scene checkpoints add one site mirroring save_scene's never-saved-scene
 ## rejection (a checkpoint needs a scene file to restore into).
-INVALID_PARAMS_CEILING = 147
+## Skeleton tools add two sites: rotation vs rotation_degrees mutual exclusion, and
+## the move-a-node-under-its-own-skeleton cycle (mirroring reparent_node's).
+INVALID_PARAMS_CEILING = 149
 
 ## Each new code should be used at least somewhere; a regression where a
 ## refactor accidentally drops every use of a code is exactly the kind of

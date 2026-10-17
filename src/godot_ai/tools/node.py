@@ -48,6 +48,26 @@ Ops:
   • remove_from_group(path, group, scene_file="")
         Remove the node from a group.
 
+Skeleton3D bones (path = the Skeleton3D; bone = name or index):
+  • skeleton_bones(path, include_pose=True, offset=0, limit=256)
+        Bones with index, parent, rest and current pose (position,
+        rotation_degrees, scale), `posed` when moved off rest, plus the
+        skeleton's BoneAttachment3D children.
+  • skeleton_set_pose(path, bone, position=None, rotation=None,
+                      rotation_degrees=None, scale=None, scene_file="")
+        Pose one bone (bone-local, relative to its parent). rotation is a
+        quaternion {x,y,z,w}; rotation_degrees is Euler. Undoable; saved with
+        the scene. An AnimationPlayer playing in the editor overrides poses.
+  • skeleton_reset_pose(path, bone="", scene_file="")
+        Return one bone (or every bone) to its rest pose. Undoable.
+  • bone_attach(path, bone, node_path="", name="", keep_global=False,
+                scene_file="")
+        Create a BoneAttachment3D for the bone under the skeleton (or reuse
+        the existing one) and optionally move node_path under it so it
+        follows the bone — weapons in hands, hats on heads. The node keeps
+        its local transform (an offset from the bone); keep_global=True keeps
+        its world position. One undo step.
+
 All write ops accept the optional ``scene_file`` guard — if non-empty, the
 mutation fails with EDITED_SCENE_MISMATCH when the editor's current scene
 doesn't match.
@@ -258,9 +278,16 @@ def register_node_tools(mcp: FastMCP, *, include_non_core: bool = True) -> None:
             "set_editable_children": node_handlers.node_set_editable_children,
             "add_to_group": node_handlers.node_add_to_group,
             "remove_from_group": node_handlers.node_remove_from_group,
+            "skeleton_bones": node_handlers.node_skeleton_bones,
+            "skeleton_set_pose": node_handlers.node_skeleton_set_pose,
+            "skeleton_reset_pose": node_handlers.node_skeleton_reset_pose,
+            "bone_attach": node_handlers.node_bone_attach,
         },
         read_resource_forms={
             "get_children": "godot://node/{path*}/children",
             "get_groups": "godot://node/{path*}/groups",
+            ## Bone data lives behind Skeleton3D methods, not node properties,
+            ## so the node resources don't cover it.
+            "skeleton_bones": None,
         },
     )

@@ -273,12 +273,14 @@ _ROLLUP_BLOCKS: tuple[tuple[str | None, str], ...] = (
         "node",
         "  node_manage      get_children, get_groups, delete, duplicate, rename,\n"
         "                   move, reparent, add_to_group, remove_from_group,\n"
-        "                   set_editable_children\n",
+        "                   set_editable_children,\n"
+        "                   skeleton_bones/set_pose/reset_pose, bone_attach\n",
     ),
     ("script", "  script_manage    read, detach, find_symbols\n"),
     (
         "project",
-        "  project_manage   stop, settings_get, settings_set, set_main_scene\n",
+        "  project_manage   stop, settings_get, settings_set, set_main_scene,\n"
+        "                   localization_get/csv_write/register/set_locale\n",
     ),
     (
         "editor",

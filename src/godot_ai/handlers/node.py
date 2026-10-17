@@ -157,3 +157,74 @@ async def node_remove_from_group(
         "remove_from_group",
         _mutation_params(scene_file, path=path, group=group),
     )
+
+
+async def node_skeleton_bones(
+    runtime: DirectRuntime,
+    path: str,
+    include_pose: bool = True,
+    offset: int = 0,
+    limit: int = 256,
+) -> dict:
+    return await runtime.send_command(
+        "skeleton_get_bones",
+        {"path": path, "include_pose": include_pose, "offset": offset, "limit": limit},
+    )
+
+
+async def node_skeleton_set_pose(
+    runtime: DirectRuntime,
+    path: str,
+    bone: str | int,
+    position: dict | list | None = None,
+    rotation: dict | list | None = None,
+    rotation_degrees: dict | list | None = None,
+    scale: dict | list | None = None,
+    scene_file: str = "",
+) -> dict:
+    await require_writable_async(runtime)
+    pose = {
+        key: value
+        for key, value in (
+            ("position", position),
+            ("rotation", rotation),
+            ("rotation_degrees", rotation_degrees),
+            ("scale", scale),
+        )
+        if value is not None
+    }
+    return await runtime.send_command(
+        "skeleton_set_bone_pose", _mutation_params(scene_file, path=path, bone=bone, **pose)
+    )
+
+
+async def node_skeleton_reset_pose(
+    runtime: DirectRuntime, path: str, bone: str | int = "", scene_file: str = ""
+) -> dict:
+    await require_writable_async(runtime)
+    return await runtime.send_command(
+        "skeleton_reset_pose", _mutation_params(scene_file, path=path, bone=bone)
+    )
+
+
+async def node_bone_attach(
+    runtime: DirectRuntime,
+    path: str,
+    bone: str | int,
+    node_path: str = "",
+    name: str = "",
+    keep_global: bool = False,
+    scene_file: str = "",
+) -> dict:
+    await require_writable_async(runtime)
+    return await runtime.send_command(
+        "skeleton_attach_to_bone",
+        _mutation_params(
+            scene_file,
+            path=path,
+            bone=bone,
+            node_path=node_path,
+            name=name,
+            keep_global=keep_global,
+        ),
+    )

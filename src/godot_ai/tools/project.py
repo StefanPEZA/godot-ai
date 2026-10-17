@@ -44,6 +44,26 @@ Ops:
         must be a ``res://`` scene inside the project that already exists and
         loads as a PackedScene, so a scaffolded project can be made runnable
         without opening the generic startup-execution surface.
+
+Localization (translations and locales; saved to disk, not undoable):
+  • localization_get()
+        Registered translations (path, locale, message_count), the test and
+        fallback locales, and the project's translation CSVs with the
+        .translation files each one generates.
+  • localization_csv_write(path, entries, register=True)
+        Create or update a translation CSV. entries = {key: {locale: text}},
+        e.g. {"MENU_START": {"en": "Start", "fr": "Démarrer"}}. Existing keys
+        update cell by cell, new keys and locale columns are appended. The
+        CSV is reimported into per-locale .translation files, which
+        register=True adds to the project. In scripts/UI use tr("MENU_START")
+        or set a Label's text to the key.
+  • localization_register(paths, enabled=True)
+        Add (or with enabled=False remove) .translation / .po files from
+        internationalization/locale/translations.
+  • localization_set_locale(locale="", setting="test")
+        setting="test" forces the locale the next project_run uses ("" clears
+        it) — use it to check a translation in the running game.
+        setting="fallback" sets the locale used for missing translations.
 """
 
 
@@ -109,10 +129,17 @@ def register_project_tools(mcp: FastMCP) -> None:
             "settings_get": project_handlers.project_settings_get,
             "settings_set": project_handlers.project_settings_set,
             "set_main_scene": project_handlers.project_set_main_scene,
+            "localization_get": project_handlers.project_localization_get,
+            "localization_csv_write": project_handlers.project_localization_csv_write,
+            "localization_register": project_handlers.project_localization_register,
+            "localization_set_locale": project_handlers.project_localization_set_locale,
         },
         read_resource_forms={
             ## stop ends a play session; not a read in the URI sense.
             "stop": None,
             "settings_get": "godot://project/settings",
+            ## Aggregates settings, loaded translation resources and import
+            ## sidecars; no single resource URI covers it.
+            "localization_get": None,
         },
     )

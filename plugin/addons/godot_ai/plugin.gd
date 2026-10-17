@@ -381,6 +381,8 @@ func _continue_enter_tree_after_update_barrier() -> void:
 	_dispatcher.register_lazy_handler("scene_checkpoint", HANDLERS_DIR + "scene_checkpoint_handler.gd", [_connection])
 	_dispatcher.register_lazy_handler("debugger", HANDLERS_DIR + "debugger_handler.gd", [_connection, _debugger_plugin])
 	_dispatcher.register_lazy_handler("node", HANDLERS_DIR + "node_handler.gd", [undo])
+	_dispatcher.register_lazy_handler("skeleton", HANDLERS_DIR + "skeleton_handler.gd", [undo])
+	_dispatcher.register_lazy_handler("localization", HANDLERS_DIR + "localization_handler.gd", [])
 	_dispatcher.register_lazy_handler("project", HANDLERS_DIR + "project_handler.gd", [_connection, _debugger_plugin, _editor_log_buffer])
 	_dispatcher.register_lazy_handler(
 		"client",
@@ -449,6 +451,14 @@ func _continue_enter_tree_after_update_barrier() -> void:
 	_dispatcher.register_lazy("move_node", "node", &"move_node")
 	_dispatcher.register_lazy("add_to_group", "node", &"add_to_group")
 	_dispatcher.register_lazy("remove_from_group", "node", &"remove_from_group")
+	_dispatcher.register_lazy("skeleton_get_bones", "skeleton", &"get_bones")
+	_dispatcher.register_lazy("skeleton_set_bone_pose", "skeleton", &"set_bone_pose")
+	_dispatcher.register_lazy("skeleton_reset_pose", "skeleton", &"reset_pose")
+	_dispatcher.register_lazy("skeleton_attach_to_bone", "skeleton", &"attach_to_bone")
+	_dispatcher.register_lazy("localization_get", "localization", &"get_localization")
+	_dispatcher.register_lazy("localization_write_csv", "localization", &"write_csv")
+	_dispatcher.register_lazy("localization_register", "localization", &"register_translations")
+	_dispatcher.register_lazy("localization_set_locale", "localization", &"set_locale")
 	_dispatcher.register_lazy("set_selection", "node", &"set_selection")
 	_dispatcher.register_lazy("get_node_properties", "node", &"get_node_properties")
 	_dispatcher.register_lazy("get_children", "node", &"get_children")

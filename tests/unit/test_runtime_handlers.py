@@ -3526,6 +3526,95 @@ async def test_api_search_handler_forwards_filters():
     }
 
 
+async def test_node_skeleton_bones_handler():
+    client = StubClient()
+    runtime = DirectRuntime(registry=SessionRegistry(), client=client)
+    await node_handlers.node_skeleton_bones(runtime, path="/Main/Rig/Skeleton3D")
+    last = client.calls[-1]
+    assert last["command"] == "skeleton_get_bones"
+    assert last["params"] == {
+        "path": "/Main/Rig/Skeleton3D",
+        "include_pose": True,
+        "offset": 0,
+        "limit": 256,
+    }
+
+
+async def test_node_skeleton_set_pose_sends_only_given_channels():
+    client = StubClient()
+    runtime = DirectRuntime(registry=SessionRegistry(), client=client)
+    await node_handlers.node_skeleton_set_pose(
+        runtime, path="/Main/Skeleton3D", bone="Head", rotation_degrees=[0, 45, 0]
+    )
+    assert client.calls[-1]["command"] == "skeleton_set_bone_pose"
+    assert client.calls[-1]["params"] == {
+        "path": "/Main/Skeleton3D",
+        "bone": "Head",
+        "rotation_degrees": [0, 45, 0],
+    }
+
+
+async def test_node_bone_attach_handler():
+    client = StubClient()
+    runtime = DirectRuntime(registry=SessionRegistry(), client=client)
+    await node_handlers.node_bone_attach(
+        runtime, path="/Main/Skeleton3D", bone=3, node_path="/Main/Sword", scene_file="res://a.tscn"
+    )
+    assert client.calls[-1]["command"] == "skeleton_attach_to_bone"
+    assert client.calls[-1]["params"] == {
+        "path": "/Main/Skeleton3D",
+        "bone": 3,
+        "node_path": "/Main/Sword",
+        "name": "",
+        "keep_global": False,
+        "scene_file": "res://a.tscn",
+    }
+
+
+async def test_skeleton_writes_are_gated_while_importing():
+    from godot_ai.godot_client.client import GodotCommandError
+
+    client = StubClient()
+    client.live_readiness = "importing"
+    registry = SessionRegistry()
+    registry.register(_make_session("importing-sk", readiness="importing"))
+    runtime = DirectRuntime(registry=registry, client=client)
+    with pytest.raises(GodotCommandError):
+        await node_handlers.node_skeleton_reset_pose(runtime, path="/Main/Skeleton3D")
+    with pytest.raises(GodotCommandError):
+        await project_handlers.project_localization_set_locale(runtime, locale="fr")
+    gated = {"skeleton_reset_pose", "localization_set_locale"}
+    assert not [c for c in client.calls if c["command"] in gated]
+
+
+async def test_project_localization_csv_write_handler():
+    client = StubClient()
+    runtime = DirectRuntime(registry=SessionRegistry(), client=client)
+    entries = {"MENU_START": {"en": "Start", "fr": "Démarrer"}}
+    await project_handlers.project_localization_csv_write(
+        runtime, path="res://loc/ui.csv", entries=entries
+    )
+    last = client.calls[-1]
+    assert last["command"] == "localization_write_csv"
+    assert last["params"] == {"path": "res://loc/ui.csv", "entries": entries, "register": True}
+    # The plugin reimports the CSV synchronously before replying.
+    assert last["timeout"] == 30.0
+
+
+async def test_project_localization_register_and_get_handlers():
+    client = StubClient()
+    runtime = DirectRuntime(registry=SessionRegistry(), client=client)
+    await project_handlers.project_localization_register(
+        runtime, paths=["res://loc/ui.fr.translation"], enabled=False
+    )
+    assert client.calls[-1]["params"] == {
+        "paths": ["res://loc/ui.fr.translation"],
+        "enabled": False,
+    }
+    await project_handlers.project_localization_get(runtime)
+    assert client.calls[-1]["command"] == "localization_get"
+
+
 async def test_curve_set_points_inline_handler():
     client = StubClient()
     runtime = DirectRuntime(registry=SessionRegistry(), client=client)
