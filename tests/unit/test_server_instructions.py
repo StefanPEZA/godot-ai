@@ -97,7 +97,7 @@ _FROZEN_NO_EXCLUSION_TEXT = (
     "                   physics_shape_autofit, physics_shape_generate,\n"
     "                   gradient_texture_create,\n"
     "                   noise_texture_create\n"
-    "  api_manage       get_class\n"
+    "  api_manage       get_class, search\n"
     "  client_manage    status, configure, remove\n\n"
     "  tilemap_manage   tilemap_set_cell, tilemap_set_cells_rect,\n"
     "                   tilemap_clear, tilemap_get_cells\n"

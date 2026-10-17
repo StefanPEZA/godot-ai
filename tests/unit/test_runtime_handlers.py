@@ -3495,6 +3495,37 @@ async def test_api_get_class_handler_forwards_options():
     }
 
 
+async def test_api_search_handler_defaults():
+    client = StubClient()
+    runtime = DirectRuntime(registry=SessionRegistry(), client=client)
+    await api_handlers.api_search(runtime, query="global position")
+    last = client.calls[-1]
+    assert last["command"] == "search_api"
+    assert last["params"] == {"query": "global position", "limit": 20, "include_scripts": True}
+    # The first search builds the member index inside the editor.
+    assert last["timeout"] == 15.0
+
+
+async def test_api_search_handler_forwards_filters():
+    client = StubClient()
+    runtime = DirectRuntime(registry=SessionRegistry(), client=client)
+    await api_handlers.api_search(
+        runtime,
+        query="modulate",
+        kinds=["property"],
+        class_name="Sprite2D",
+        limit=5,
+        include_scripts=False,
+    )
+    assert client.calls[-1]["params"] == {
+        "query": "modulate",
+        "kinds": ["property"],
+        "class_name": "Sprite2D",
+        "limit": 5,
+        "include_scripts": False,
+    }
+
+
 async def test_curve_set_points_inline_handler():
     client = StubClient()
     runtime = DirectRuntime(registry=SessionRegistry(), client=client)

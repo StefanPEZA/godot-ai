@@ -27,7 +27,7 @@ The inventory covers all built-in groups. You can disable groups or install
 
 <!-- BEGIN generated inventory -->
 
-**47 tools** (19 named, 28 grouped) · **223 operations** · **21 resources**
+**47 tools** (19 named, 28 grouped) · **224 operations** · **21 resources**
 
 ## Named tools
 
@@ -58,7 +58,7 @@ The inventory covers all built-in groups. You can disable groups or install
 | Tool | Accepted values of `op` |
 | --- | --- |
 | `animation_manage` | `add_audio_track`, `add_bezier_track`, `add_method_track`, `add_property_track`, `create_simple`, `delete`, `get`, `library_add`, `library_list`, `library_remove`, `list`, `play`, `player_create`, `preset_fade`, `preset_pulse`, `preset_shake`, `preset_slide`, `set_autoplay`, `stop`, `tree_connect`, `tree_create`, `tree_disconnect`, `tree_get`, `tree_node_add`, `tree_node_remove`, `tree_node_set`, `tree_point_add`, `tree_point_remove`, `tree_point_set`, `tree_transition_add`, `tree_transition_remove`, `tree_transition_set`, `validate` |
-| `api_manage` | `get_class` |
+| `api_manage` | `get_class`, `search` |
 | `audio_manage` | `bus_add`, `bus_effect_add`, `bus_effect_remove`, `bus_effect_set`, `bus_layout_save`, `bus_list`, `bus_remove`, `bus_set`, `interactive_create`, `interactive_get`, `interactive_switch`, `list`, `play`, `player_create`, `player_set_playback`, `player_set_stream`, `stop` |
 | `autoload_manage` | `add`, `list`, `remove` |
 | `camera_manage` | `apply_preset`, `check_framing`, `configure`, `create`, `follow_2d`, `get`, `list`, `set_damping_2d`, `set_limits_2d` |

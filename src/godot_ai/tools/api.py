@@ -28,6 +28,19 @@ Ops:
         include the heavier "inheritors" section — request that by name.
         For pagination, request one section at a time so offset/limit apply
         only to the list you are paging.
+  - search(query, kinds=None, class_name="", limit=20, include_scripts=True)
+        Find API by name when you don't know the exact class or member:
+        "which class/method does X". Ranked over this engine's ClassDB
+        (classes, methods, properties, signals, constants, enums) plus
+        project script classes. query is words or a name: "global position",
+        "tween_property", "Sprite2D.modulate" (a Class. prefix scopes the
+        search to that class and its ancestors), typos tolerated. kinds
+        filters (list or comma string); class_name scopes like the prefix.
+        Results carry kind, class, name, and signature / type / value;
+        editor_only marks EditorPlugin-side API. `renames` lists Godot 3 ->
+        Godot 4 replacements when the query is a Godot 3 name (KinematicBody,
+        instance, yield, rect_position, deg2rad, ...) — check it before
+        writing code from memory.
 """
 
 
@@ -36,6 +49,10 @@ def register_api_tools(mcp: FastMCP) -> None:
         mcp,
         tool_name="api_manage",
         description=_DESCRIPTION,
-        ops={"get_class": api_handlers.api_get_class},
-        read_resource_forms={"get_class": "godot://class/{class_name}"},
+        ops={"get_class": api_handlers.api_get_class, "search": api_handlers.api_search},
+        read_resource_forms={
+            "get_class": "godot://class/{class_name}",
+            ## A ranked query over the whole API; no fixed-URI resource shape.
+            "search": None,
+        },
     )

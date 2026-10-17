@@ -363,7 +363,7 @@ _ROLLUP_BLOCKS: tuple[tuple[str | None, str], ...] = (
         "                   gradient_texture_create,\n"
         "                   noise_texture_create\n",
     ),
-    ("api", "  api_manage       get_class\n"),
+    ("api", "  api_manage       get_class, search\n"),
     ("client", "  client_manage    status, configure, remove\n"),
     (None, "\n"),
     (

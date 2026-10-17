@@ -26,3 +26,24 @@ async def api_get_class(
     if sections is not None:
         params["sections"] = sections
     return await runtime.send_command("get_class_info", params)
+
+
+# The first search in an editor session indexes every ClassDB member (about a
+# second on a typical machine); later searches reuse the cached index.
+_SEARCH_TIMEOUT = 15.0
+
+
+async def api_search(
+    runtime: DirectRuntime,
+    query: str,
+    kinds: list[str] | str | None = None,
+    class_name: str = "",
+    limit: int = 20,
+    include_scripts: bool = True,
+) -> dict:
+    params: dict[str, Any] = {"query": query, "limit": limit, "include_scripts": include_scripts}
+    if kinds:
+        params["kinds"] = kinds
+    if class_name:
+        params["class_name"] = class_name
+    return await runtime.send_command("search_api", params, timeout=_SEARCH_TIMEOUT)
