@@ -2508,6 +2508,21 @@ async def test_scene_get_roots_handler():
     assert result["scenes"] == ["res://main.tscn"]
 
 
+async def test_scene_skins_validate_handler_edited_scene_omits_path():
+    client = StubClient()
+    runtime = DirectRuntime(registry=SessionRegistry(), client=client)
+    await scene_handlers.scene_skins_validate(runtime)
+    assert client.calls[-1]["command"] == "validate_skins"
+    assert client.calls[-1]["params"] == {}
+
+
+async def test_scene_skins_validate_handler_forwards_path():
+    client = StubClient()
+    runtime = DirectRuntime(registry=SessionRegistry(), client=client)
+    await scene_handlers.scene_skins_validate(runtime, path="res://robot.glb")
+    assert client.calls[-1]["params"] == {"path": "res://robot.glb"}
+
+
 async def test_current_scene_resource_data_handler():
     runtime = DirectRuntime(registry=SessionRegistry(), client=StubClient())
     result = await scene_handlers.current_scene_resource_data(runtime)

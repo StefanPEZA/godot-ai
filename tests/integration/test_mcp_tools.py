@@ -206,6 +206,41 @@ class TestGameProfilerOps:
 
 
 # ---------------------------------------------------------------------------
+# scene_manage skins_validate
+# ---------------------------------------------------------------------------
+
+
+class TestSceneSkinsValidateTool:
+    async def test_forwards_path_and_returns_issues(self, mcp_stack):
+        client, plugin = mcp_stack
+        issue = {
+            "mesh_path": "/robot/Skeleton3D/04/04",
+            "skeleton_path": "..",
+            "problem": "skeleton_wrong_type",
+            "resolved_type": "VehicleWheel3D",
+        }
+
+        async def respond():
+            cmd = await plugin.recv_command()
+            assert cmd["command"] == "validate_skins"
+            assert cmd["params"] == {"path": "res://robot.glb"}
+            await plugin.send_response(
+                cmd["request_id"],
+                {"ok": False, "checked_count": 4, "issue_count": 1, "issues": [issue]},
+            )
+
+        task = asyncio.create_task(respond())
+        result = await client.call_tool(
+            "scene_manage",
+            {"op": "skins_validate", "params": {"path": "res://robot.glb"}},
+        )
+        await task
+
+        assert result.data["ok"] is False
+        assert result.data["issues"][0]["resolved_type"] == "VehicleWheel3D"
+
+
+# ---------------------------------------------------------------------------
 # scene_create
 # ---------------------------------------------------------------------------
 

@@ -14,7 +14,8 @@ from godot_ai.tools import DEFER_META
 from godot_ai.tools._meta_tool import register_manage_tool
 
 _DESCRIPTION = """\
-Scene authoring (create, inherit, instantiate, save_as, close a scene tab, list open roots).
+Scene authoring (create, inherit, instantiate, save_as, close a scene tab, list
+open roots, validate skinned-mesh skeleton bindings).
 
 Resource form: ``godot://scene/current`` and ``godot://scene/hierarchy``
 — prefer for active-session reads.
@@ -53,6 +54,15 @@ Ops:
         Not undoable.
   • get_roots()
         List scenes currently open in the editor; flag the edited one.
+  • skins_validate(path="")
+        Diagnose skinned meshes that won't deform / animate with their bones:
+        each skinned MeshInstance3D whose `skeleton` NodePath is unset/missing,
+        resolves to a non-Skeleton3D (e.g. a VehicleWheel3D created by a
+        `-wheel` GLB import name suffix), or whose skin binds bones the
+        skeleton lacks. Empty path checks the edited scene; pass a .tscn or
+        imported asset (.glb/.gltf/.fbx/.blend) to check that file. Issues
+        carry mesh_path, skeleton_path, resolved_type, the asset's import
+        suffix settings, and a fix hint. Read-only.
 """
 
 
@@ -147,11 +157,15 @@ def register_scene_tools(mcp: FastMCP, *, include_non_core: bool = True) -> None
             "save_as": scene_handlers.scene_save_as,
             "close": scene_handlers.scene_close,
             "get_roots": scene_handlers.scene_get_roots,
+            "skins_validate": scene_handlers.scene_skins_validate,
         },
         read_resource_forms={
             ## get_roots lists root nodes of every open scene; the
             ## `godot://scene/current` resource only exposes the active scene
             ## tree, so it isn't a substitute. No aggregate resource fits.
             "get_roots": None,
+            ## Diagnostic that walks and may instantiate a scene file; no
+            ## resource counterpart.
+            "skins_validate": None,
         },
     )

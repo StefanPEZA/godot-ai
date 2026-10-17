@@ -23,6 +23,12 @@ async def scene_get_roots(runtime: DirectRuntime) -> dict:
     return await runtime.send_command("get_open_scenes")
 
 
+async def scene_skins_validate(runtime: DirectRuntime, path: str = "") -> dict:
+    # Read-only — no require_writable.
+    params: dict = {"path": path} if path else {}
+    return await runtime.send_command("validate_skins", params)
+
+
 async def scene_create(
     runtime: DirectRuntime,
     path: str,

@@ -998,3 +998,202 @@ func _walk_tree(node: Node, out: Array[Dictionary], depth: int, max_depth: int, 
 	for child in node.get_children():
 		var child_path := (node_path + "/" + String(child.name)) if incremental else ""
 		_walk_tree(child, out, depth + 1, max_depth, scene_root, offset, limit, index_ref, child_path)
+
+
+## Node types Godot's scene importer creates from name suffixes
+## (`-wheel`, `-rigid`, `-col`, ...). A skinned mesh whose `skeleton` path
+## resolves to one of these was most likely re-parented by that conversion
+## (#1155).
+const _SUFFIX_CONVERSION_TYPES: Array[String] = [
+	"VehicleWheel3D", "VehicleBody3D", "RigidBody3D", "StaticBody3D",
+	"AnimatableBody3D", "CharacterBody3D", "Area3D", "CollisionShape3D",
+	"NavigationRegion3D", "OccluderInstance3D",
+]
+const _IMPORT_SUFFIX_KEYS: Array[String] = ["nodes/use_name_suffixes", "nodes/use_node_type_suffixes"]
+const _MAX_REPORTED_BINDS := 10
+
+
+## Report skinned MeshInstance3D nodes that will not deform: the `skeleton`
+## NodePath is missing, points at a non-Skeleton3D, or the skin binds bones
+## the skeleton does not have. `path` (optional) checks a scene file or an
+## imported asset such as a .glb instead of the edited scene.
+func validate_skins(params: Dictionary) -> Dictionary:
+	var path: String = str(params.get("path", ""))
+	if path.is_empty():
+		var scene_check := McpNodeValidator.require_scene_or_error()
+		if scene_check.has("error"):
+			return scene_check
+		var scene_root: Node = scene_check.scene_root
+		var edited := _collect_skin_report(scene_root, "")
+		edited["scene"] = scene_root.scene_file_path
+		return {"data": edited}
+
+	var path_err: Variant = McpPathValidator.loadable_error(path)
+	if path_err != null:
+		return path_err
+	if not ResourceLoader.exists(path):
+		return ErrorCodes.make(ErrorCodes.RESOURCE_NOT_FOUND, "Resource not found: %s" % path)
+	var packed := ResourceLoader.load(path) as PackedScene
+	if packed == null:
+		return ErrorCodes.make(ErrorCodes.WRONG_TYPE, "Resource at %s is not a scene (PackedScene)" % path)
+	var root := packed.instantiate()
+	if root == null:
+		return ErrorCodes.make(ErrorCodes.INTERNAL_ERROR, "Could not instantiate %s" % path)
+	var report := _collect_skin_report(root, path)
+	root.free()
+	report["scene"] = path
+	return {"data": report}
+
+
+## Walk `root` (in the tree or detached) and build the skins_validate payload.
+## `fallback_source` is the asset whose import settings apply when no
+## instanced node between the mesh and `root` has its own `.import` sidecar.
+static func _collect_skin_report(root: Node, fallback_source: String) -> Dictionary:
+	var meshes: Array[MeshInstance3D] = []
+	_gather_skinned_meshes(root, meshes)
+	var issues: Array[Dictionary] = []
+	for mesh_instance: MeshInstance3D in meshes:
+		var issue := _skin_issue_for(mesh_instance, root, fallback_source)
+		if not issue.is_empty():
+			issues.append(issue)
+	return {
+		"ok": issues.is_empty(),
+		"checked_count": meshes.size(),
+		"issue_count": issues.size(),
+		"issues": issues,
+	}
+
+
+static func _gather_skinned_meshes(node: Node, out: Array[MeshInstance3D]) -> void:
+	if node is MeshInstance3D and _is_skinned(node as MeshInstance3D):
+		out.append(node as MeshInstance3D)
+	for child: Node in node.get_children():
+		_gather_skinned_meshes(child, out)
+
+
+static func _is_skinned(mesh_instance: MeshInstance3D) -> bool:
+	if mesh_instance.skin != null:
+		return true
+	var array_mesh := mesh_instance.mesh as ArrayMesh
+	if array_mesh == null:
+		return false
+	for i: int in array_mesh.get_surface_count():
+		if array_mesh.surface_get_format(i) & Mesh.ARRAY_FORMAT_BONES:
+			return true
+	return false
+
+
+## Empty dict when the binding is healthy, otherwise one issue entry.
+static func _skin_issue_for(mesh_instance: MeshInstance3D, root: Node, fallback_source: String) -> Dictionary:
+	var skeleton_path := mesh_instance.skeleton
+	var target: Node = null
+	if not skeleton_path.is_empty():
+		target = mesh_instance.get_node_or_null(skeleton_path)
+	var issue := {
+		"mesh_path": McpScenePath.from_node(mesh_instance, root),
+		"skeleton_path": str(skeleton_path),
+	}
+	## An empty path binds nothing: newer projects default MeshInstance3D.skeleton
+	## to "" (compatibility/default_parent_skeleton_in_mesh_instance_3d keeps ".."
+	## for older ones), so a skinned mesh created by hand can be left unbound.
+	if skeleton_path.is_empty():
+		issue["problem"] = "skeleton_unset"
+		issue["resolved_type"] = ""
+	elif target == null:
+		issue["problem"] = "skeleton_missing"
+		issue["resolved_type"] = ""
+	elif not target is Skeleton3D:
+		issue["problem"] = "skeleton_wrong_type"
+		issue["resolved_type"] = target.get_class()
+		issue["resolved_path"] = McpScenePath.from_node(target, root)
+	else:
+		var bad_binds := _invalid_binds(mesh_instance.skin, target as Skeleton3D)
+		if bad_binds.is_empty():
+			return {}
+		issue["problem"] = "skin_binds_invalid"
+		issue["resolved_type"] = "Skeleton3D"
+		issue["invalid_binds"] = bad_binds
+
+	var nearest := _nearest_skeleton_ancestor(mesh_instance)
+	if nearest != null and nearest != target:
+		issue["suggested_skeleton_path"] = str(mesh_instance.get_path_to(nearest))
+	var import_info := _import_suffix_settings(mesh_instance, root, fallback_source)
+	if not import_info.is_empty():
+		issue["import_settings"] = import_info
+	issue["hint"] = _skin_issue_hint(issue)
+	return issue
+
+
+static func _invalid_binds(skin: Skin, skeleton: Skeleton3D) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	if skin == null:
+		return out
+	var bone_count := skeleton.get_bone_count()
+	for i: int in skin.get_bind_count():
+		var bind_name := String(skin.get_bind_name(i))
+		var bone_index := skin.get_bind_bone(i)
+		var reason := ""
+		if not bind_name.is_empty():
+			if skeleton.find_bone(bind_name) == -1:
+				reason = "bone_name_not_in_skeleton"
+		elif bone_index < 0 or bone_index >= bone_count:
+			reason = "bone_index_out_of_range"
+		if reason.is_empty():
+			continue
+		out.append({"bind": i, "bone_name": bind_name, "bone_index": bone_index, "reason": reason})
+		if out.size() >= _MAX_REPORTED_BINDS:
+			break
+	return out
+
+
+static func _nearest_skeleton_ancestor(node: Node) -> Skeleton3D:
+	var current := node.get_parent()
+	while current != null:
+		if current is Skeleton3D:
+			return current as Skeleton3D
+		current = current.get_parent()
+	return null
+
+
+## Import options that control suffix conversion, read from the `.import`
+## sidecar of the closest instanced imported asset that owns the mesh.
+static func _import_suffix_settings(mesh_instance: Node, root: Node, fallback_source: String) -> Dictionary:
+	var source := ""
+	var current: Node = mesh_instance
+	while current != null:
+		var scene_file := current.scene_file_path
+		if not scene_file.is_empty() and FileAccess.file_exists(scene_file + ".import"):
+			source = scene_file
+			break
+		if current == root:
+			break
+		current = current.get_parent()
+	if source.is_empty() and not fallback_source.is_empty() and FileAccess.file_exists(fallback_source + ".import"):
+		source = fallback_source
+	if source.is_empty():
+		return {}
+	var info := {"source": source}
+	var config := ConfigFile.new()
+	if config.load(source + ".import") != OK:
+		return info
+	for key: String in _IMPORT_SUFFIX_KEYS:
+		if config.has_section_key("params", key):
+			info[key] = config.get_value("params", key)
+	return info
+
+
+static func _skin_issue_hint(issue: Dictionary) -> String:
+	var import_info: Dictionary = issue.get("import_settings", {})
+	var resolved_type: String = issue.get("resolved_type", "")
+	var problem: String = issue.get("problem", "")
+	if problem == "skin_binds_invalid":
+		return "The skin references bones this Skeleton3D does not have; re-export the asset with matching bone names or point `skeleton` at the skeleton it was authored for."
+	if not import_info.is_empty() and (resolved_type in _SUFFIX_CONVERSION_TYPES or problem == "skeleton_missing"):
+		return (
+			"Import name-suffix conversion likely re-parented this mesh away from its Skeleton3D. "
+			+ "In %s.import set nodes/use_name_suffixes=false and nodes/use_node_type_suffixes=false, " % import_info.source
+			+ "reimport the asset, then reload scenes that instance it. Rename the node instead if suffix conversion is wanted elsewhere."
+		)
+	if issue.has("suggested_skeleton_path"):
+		return "Set this mesh's `skeleton` property to %s so it follows the bones." % issue.suggested_skeleton_path
+	return "Set this mesh's `skeleton` property to the NodePath of the Skeleton3D that drives it."

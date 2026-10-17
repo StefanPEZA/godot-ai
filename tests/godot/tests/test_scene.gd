@@ -684,3 +684,134 @@ func test_close_scene_unknown_uid() -> void:
 	var result := _close_with(tabs, {"path": "uid://notarealuid000"})
 	assert_is_error(result, ErrorCodes.RESOURCE_NOT_FOUND)
 	assert_eq(tabs.closed.size(), 0, "nothing closed for an unknown uid")
+
+
+# ----- validate_skins (#1155) -----
+
+## Skeleton3D(Rig) -> [wrapper] -> MeshInstance3D(Tire, skin, skeleton="..").
+## With a wrapper the ".." path lands on it instead of the skeleton, which is
+## what `-wheel` suffix conversion does to an imported GLB.
+func _make_skin_rig(wrapper: Node3D) -> Node3D:
+	var root := Node3D.new()
+	root.name = "Robot"
+	var skeleton := Skeleton3D.new()
+	skeleton.name = "Rig"
+	skeleton.add_bone("wheel")
+	root.add_child(skeleton)
+	var parent: Node = skeleton
+	if wrapper != null:
+		wrapper.name = "Tire"
+		skeleton.add_child(wrapper)
+		parent = wrapper
+	var mesh := MeshInstance3D.new()
+	mesh.name = "TireMesh"
+	var skin := Skin.new()
+	skin.add_named_bind("wheel", Transform3D.IDENTITY)
+	mesh.skin = skin
+	mesh.skeleton = NodePath("..")
+	parent.add_child(mesh)
+	return root
+
+
+func test_validate_skins_healthy_binding_reports_ok() -> void:
+	var root := _make_skin_rig(null)
+	var report := SceneHandler._collect_skin_report(root, "")
+	root.free()
+	assert_eq(report.checked_count, 1)
+	assert_true(report.ok, "Mesh directly under its Skeleton3D must pass")
+	assert_eq(report.issue_count, 0)
+
+
+func test_validate_skins_flags_vehicle_wheel_reparent() -> void:
+	var root := _make_skin_rig(VehicleWheel3D.new())
+	var report := SceneHandler._collect_skin_report(root, "")
+	root.free()
+	assert_false(report.ok)
+	assert_eq(report.issue_count, 1)
+	var issue: Dictionary = report.issues[0]
+	assert_eq(issue.problem, "skeleton_wrong_type")
+	assert_eq(issue.resolved_type, "VehicleWheel3D")
+	assert_eq(issue.mesh_path, "/Robot/Rig/Tire/TireMesh")
+	assert_eq(issue.skeleton_path, "..")
+	assert_eq(issue.suggested_skeleton_path, "../..")
+	assert_contains(issue.hint, "../..")
+
+
+func test_validate_skins_flags_missing_skeleton() -> void:
+	var root := _make_skin_rig(null)
+	var mesh: MeshInstance3D = root.get_node("Rig/TireMesh")
+	mesh.skeleton = NodePath("../NoSuchSkeleton")
+	var report := SceneHandler._collect_skin_report(root, "")
+	root.free()
+	assert_eq(report.issues[0].problem, "skeleton_missing")
+	assert_eq(report.issues[0].resolved_type, "")
+
+
+func test_validate_skins_flags_unset_skeleton() -> void:
+	var root := _make_skin_rig(null)
+	var mesh: MeshInstance3D = root.get_node("Rig/TireMesh")
+	mesh.skeleton = NodePath("")
+	var report := SceneHandler._collect_skin_report(root, "")
+	root.free()
+	assert_eq(report.issues[0].problem, "skeleton_unset")
+	assert_eq(report.issues[0].suggested_skeleton_path, "..")
+
+
+func test_validate_skins_flags_bind_not_in_skeleton() -> void:
+	var root := _make_skin_rig(null)
+	var mesh: MeshInstance3D = root.get_node("Rig/TireMesh")
+	mesh.skin.add_named_bind("missing_bone", Transform3D.IDENTITY)
+	var report := SceneHandler._collect_skin_report(root, "")
+	root.free()
+	var issue: Dictionary = report.issues[0]
+	assert_eq(issue.problem, "skin_binds_invalid")
+	assert_eq(issue.invalid_binds.size(), 1)
+	assert_eq(issue.invalid_binds[0].bone_name, "missing_bone")
+	assert_eq(issue.invalid_binds[0].reason, "bone_name_not_in_skeleton")
+
+
+func test_validate_skins_ignores_unskinned_mesh() -> void:
+	var root := Node3D.new()
+	var plain := MeshInstance3D.new()
+	plain.mesh = BoxMesh.new()
+	root.add_child(plain)
+	var report := SceneHandler._collect_skin_report(root, "")
+	root.free()
+	assert_eq(report.checked_count, 0)
+	assert_true(report.ok)
+
+
+const _SKIN_IMPORT_FIXTURE := "user://_mcp_skin_fixture.glb"
+
+
+func test_validate_skins_reports_import_suffix_settings() -> void:
+	var config := ConfigFile.new()
+	config.set_value("params", "nodes/use_name_suffixes", true)
+	config.set_value("params", "nodes/use_node_type_suffixes", true)
+	assert_eq(config.save(_SKIN_IMPORT_FIXTURE + ".import"), OK)
+	var root := _make_skin_rig(VehicleWheel3D.new())
+	var report := SceneHandler._collect_skin_report(root, _SKIN_IMPORT_FIXTURE)
+	root.free()
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(_SKIN_IMPORT_FIXTURE + ".import"))
+	var issue: Dictionary = report.issues[0]
+	assert_has_key(issue, "import_settings")
+	assert_eq(issue.import_settings.source, _SKIN_IMPORT_FIXTURE)
+	assert_eq(issue.import_settings["nodes/use_name_suffixes"], true)
+	assert_eq(issue.import_settings["nodes/use_node_type_suffixes"], true)
+	assert_contains(issue.hint, "nodes/use_name_suffixes=false")
+
+
+func test_validate_skins_rejects_non_scene_path() -> void:
+	var result := _handler.validate_skins({"path": "res://project.godot"})
+	assert_is_error(result)
+
+
+func test_validate_skins_rejects_traversal_path() -> void:
+	var result := _handler.validate_skins({"path": "res://../outside.tscn"})
+	assert_is_error(result, ErrorCodes.VALUE_OUT_OF_RANGE)
+
+
+func test_validate_skins_edited_scene_runs() -> void:
+	var result := _handler.validate_skins({})
+	assert_has_key(result, "data")
+	assert_has_key(result.data, "issues")
