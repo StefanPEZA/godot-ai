@@ -48,6 +48,10 @@ const DEFERRED_TIMEOUT_MS_BY_COMMAND := {
 	## The editor-side runtime-control timer owns 5s; keep the dispatcher
 	## outside it so the actionable control result wins before DEFERRED_TIMEOUT.
 	"game_debug_control": 6500,
+	## debugger_handler.gd settles steps/pause and frame-variable reads for up to
+	## SETTLE_MAX_MSEC (3s); headroom covers a slow-ticking unfocused editor.
+	"debugger_get_variables": 6000,
+	"debugger_control": 6000,
 	"scan_filesystem": 30000,
 }
 const ErrorCodes := preload("res://addons/godot_ai/utils/error_codes.gd")

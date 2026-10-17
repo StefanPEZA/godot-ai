@@ -60,6 +60,59 @@ async def game_debug_status(runtime: DirectRuntime) -> dict:
     return await _game_debug_control(runtime, "debug_status")
 
 
+## Script-debugger ops (debugger_handler.gd). The plugin settles steps, pause
+## and frame-variable reads for up to 3s inside a 6s deferred budget; the
+## client must outlive both.
+SCRIPT_DEBUGGER_TIMEOUT_SEC = 8.0
+_STEP_MODES = ("over", "into", "out")
+
+
+async def debugger_state(runtime: DirectRuntime) -> dict:
+    return await runtime.send_command("debugger_get_state")
+
+
+async def debugger_variables(runtime: DirectRuntime, frame: int = 0) -> dict:
+    return await runtime.send_command(
+        "debugger_get_variables", {"frame": frame}, timeout=SCRIPT_DEBUGGER_TIMEOUT_SEC
+    )
+
+
+async def _debugger_control(runtime: DirectRuntime, action: str) -> dict:
+    return await runtime.send_command(
+        "debugger_control", {"action": action}, timeout=SCRIPT_DEBUGGER_TIMEOUT_SEC
+    )
+
+
+async def debugger_continue(runtime: DirectRuntime) -> dict:
+    return await _debugger_control(runtime, "continue")
+
+
+async def debugger_pause(runtime: DirectRuntime) -> dict:
+    return await _debugger_control(runtime, "pause")
+
+
+async def debugger_step(runtime: DirectRuntime, mode: str = "over") -> dict:
+    if mode not in _STEP_MODES:
+        raise GodotCommandError(
+            code=ErrorCode.VALUE_OUT_OF_RANGE,
+            message=f"Invalid step mode {mode!r} — use one of {', '.join(_STEP_MODES)}",
+        )
+    return await _debugger_control(runtime, f"step_{mode}")
+
+
+async def breakpoint_set(
+    runtime: DirectRuntime, path: str, line: int, enabled: bool = True
+) -> dict:
+    return await runtime.send_command(
+        "debugger_set_breakpoint", {"path": path, "line": line, "enabled": enabled}
+    )
+
+
+async def breakpoint_clear(runtime: DirectRuntime, path: str = "") -> dict:
+    params: dict[str, Any] = {"path": path} if path else {}
+    return await runtime.send_command("debugger_clear_breakpoints", params)
+
+
 async def game_get_scene_tree(
     runtime: DirectRuntime,
     depth: int = 10,

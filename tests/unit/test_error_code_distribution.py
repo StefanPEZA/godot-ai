@@ -71,7 +71,10 @@ HANDLERS_DIR = Path(__file__).resolve().parents[2] / "plugin" / "addons" / "godo
 ## sources, an unowned target that cannot persist, a missing deferred context,
 ## and unsupported row fields.
 ## Scene inheritance adds two state conflicts, unsaved edits and an occupied destination.
-INVALID_PARAMS_CEILING = 145
+## Script-debugger ops add one state-conflict site (a debugger op that needs a
+## break while the game is running but not stopped in the debugger); no
+## specific code describes that precondition.
+INVALID_PARAMS_CEILING = 146
 
 ## Each new code should be used at least somewhere; a regression where a
 ## refactor accidentally drops every use of a code is exactly the kind of

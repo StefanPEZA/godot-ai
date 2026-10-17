@@ -96,6 +96,8 @@ COMMAND_DRIVERS: dict[str, Callable[[DirectRuntime], Awaitable[object]]] = {
     "game_eval": lambda rt: editor_handlers.game_eval(rt, "return 1"),
     "game_command": lambda rt: game_handlers.game_get_scene_tree(rt),
     "game_debug_control": lambda rt: game_handlers.game_debug_status(rt),
+    "debugger_get_variables": lambda rt: game_handlers.debugger_variables(rt),
+    "debugger_control": lambda rt: game_handlers.debugger_step(rt),
     ## The 30 s dispatcher budget belongs to the debugger's game path. Vision
     ## routing and targeted 2D captures use a shorter override tested below.
     "take_screenshot": lambda rt: editor_handlers.editor_screenshot(rt, source="game"),

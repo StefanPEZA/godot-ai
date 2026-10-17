@@ -333,7 +333,9 @@ _ROLLUP_BLOCKS: tuple[tuple[str | None, str], ...] = (
         "                   input_key, type_text, input_mouse, input_gamepad,\n"
         "                   input_action, input_state, input_sequence, debug_status,\n"
         "                   next_frame, suspend, resume, profiler_start,\n"
-        "                   profiler_stop, profiler_get, profiler_status\n",
+        "                   profiler_stop, profiler_get, profiler_status,\n"
+        "                   debugger_state/variables/step/continue/pause,\n"
+        "                   breakpoint_set/clear\n",
     ),
     ("autoload", "  autoload_manage  list, add, remove\n"),
     (

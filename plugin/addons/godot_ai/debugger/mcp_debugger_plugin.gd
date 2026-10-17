@@ -144,6 +144,9 @@ var _break_reason := ""
 var _break_pre_live := false
 var _break_run_token := -1
 var _break_record_synthesized := false
+## Bumped on the first notice of every break, so a step/continue can tell a
+## fresh break from the one it left (debugger_handler.gd).
+var break_serial := 0
 
 ## #645: how long after the break signal to scrape the Stack Trace panel for
 ## frames. The editor requests the stack dump from the game separately, so the
@@ -523,6 +526,7 @@ func note_debug_break(can_debug: bool, reason: String) -> void:
 		_break_reason = reason
 	if not first_notice:
 		return
+	break_serial += 1
 	_break_run_token = _game_run_token
 	_break_pre_live = _game_run_active and not is_game_capture_ready()
 	_break_record_synthesized = false
@@ -539,6 +543,35 @@ func clear_debug_break() -> void:
 	_break_pre_live = false
 	_break_run_token = -1
 	_break_record_synthesized = false
+
+
+## Public view of the current remote-debugger break for debugger_handler.gd.
+func get_break_snapshot() -> Dictionary:
+	return {
+		"active": _break_active,
+		"can_debug": _break_can_debug,
+		"reason": _break_reason,
+		"serial": break_serial,
+	}
+
+
+## The debugger session of the editor-launched game, or null when none is
+## attached. Falls back to the first active session for manual plays that
+## were never adopted as an MCP run.
+func get_game_session() -> EditorDebuggerSession:
+	if _game_session_id != -1:
+		var tracked := get_session(_game_session_id)
+		if tracked != null and tracked.is_active():
+			return tracked
+	for session: EditorDebuggerSession in get_sessions():
+		if session != null and session.is_active():
+			return session
+	return null
+
+
+## Read the Stack Trace panel (public wrapper over the #645 scrape).
+func scrape_stack_frames() -> Array[Dictionary]:
+	return _scrape_break_stack_frames()
 
 
 ## Stack frames land in the Stack Trace panel a few frames after the break
