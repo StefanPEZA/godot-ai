@@ -3573,6 +3573,19 @@ func test_editor_logger_drops_internal_godot_cpp_noise() -> void:
 	assert_eq(ed_buf.total_count(), 0, "C++-source errors with no script backtrace should be filtered")
 
 
+func test_editor_logger_capture_all_keeps_internal_godot_cpp_warnings() -> void:
+	## With `godot_ai/capture_all_editor_logs` the C++ chatter is kept too, at its own file and line.
+	var ed_buf := McpEditorLogBuffer.new()
+	var logger = EditorLogger.new(ed_buf)
+	logger.capture_all = true
+	logger._log_error("_stringify", "core/io/json.cpp", 86, "NaN found", "NaN found in JSON.stringify()", false, 1, [])
+	assert_eq(ed_buf.total_count(), 1, "capture_all keeps engine warnings")
+	var entry: Dictionary = ed_buf.get_recent(1)[0]
+	assert_eq(entry.level, "warn")
+	assert_eq(entry.path, "core/io/json.cpp")
+	assert_eq(entry.line, 86)
+
+
 func test_editor_logger_captures_engine_resource_error_with_res_path() -> void:
 	## ResourceLoader failures can be emitted by engine C++ with no
 	## ScriptBacktrace even when the message names a project resource.

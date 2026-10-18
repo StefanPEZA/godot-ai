@@ -9,6 +9,10 @@ const GAME_HELPER_AUTOLOAD_PATH := "res://addons/godot_ai/runtime/game_helper.gd
 ## `logs_read(source="editor")`.
 const EditorLogger := preload("res://addons/godot_ai/runtime/editor_logger.gd")
 
+## Project setting (off by default): `logs_read(source="editor")` then returns every editor warning and error, not only the
+## ones from project scripts. Read when the plugin enables, so reload the plugin after changing it.
+const CAPTURE_ALL_EDITOR_LOGS_SETTING := "godot_ai/capture_all_editor_logs"
+
 const PluginReload := preload("res://addons/godot_ai/utils/plugin_reload.gd")
 const ReleaseVerifier := preload("res://addons/godot_ai/utils/release_verifier.gd")
 const UpdateInstaller := preload("res://addons/godot_ai/utils/update_installer.gd")
@@ -1617,6 +1621,7 @@ func _process(_delta: float) -> void:
 ## editing state, so we accept the gap.
 func _attach_editor_logger() -> void:
 	_editor_logger = EditorLogger.new(_editor_log_buffer)
+	_editor_logger.capture_all = bool(ProjectSettings.get_setting(CAPTURE_ALL_EDITOR_LOGS_SETTING, false))
 	OS.add_logger(_editor_logger)
 
 

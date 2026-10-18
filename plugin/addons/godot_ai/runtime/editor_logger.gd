@@ -36,6 +36,12 @@ const _LogBacktrace := preload("res://addons/godot_ai/utils/log_backtrace.gd")
 var _buffer
 
 
+## True: keep every warning and error the editor process logs, engine C++ ones included (a `WARN_PRINT` from json.cpp, a
+## language-server or import message, this addon's own), not only those that trace back to a project script. Set from the
+## `godot_ai/capture_all_editor_logs` project setting when the logger is attached (plugin.gd).
+var capture_all := false
+
+
 func _init(buffer = null) -> void:
 	_buffer = buffer
 
@@ -58,6 +64,13 @@ func _log_error(
 	## path can only stay non-user — drop without paying for resolve_error's
 	## call frame + dict allocation.
 	var message := rationale if not rationale.is_empty() else code
+	if capture_all:
+		var everything := _LogBacktrace.resolve_error(
+			function, file, line, code, rationale, error_type, script_backtraces,
+		)
+		_buffer.append(everything.level, everything.message, everything.path, everything.line, everything.function,
+			everything.get("details", {}))
+		return
 	var message_res_path := _extract_user_res_path(message)
 	if not _is_user_script(file) and script_backtraces.is_empty() and message_res_path.is_empty():
 		return
