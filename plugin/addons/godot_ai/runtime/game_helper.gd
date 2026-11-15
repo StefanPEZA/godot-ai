@@ -138,9 +138,12 @@ func _ready() -> void:
 	OS.add_logger(_logger)
 	_logger_attached = true
 	## Routed to the editor's Output panel via Godot's remote-stdout
-	## forwarder — handy when diagnosing why capture timed out.
-	print("[godot_ai game_helper] registered mcp capture (debugger active=%s, logger=%s)"
-		% [EngineDebugger.is_active(), _logger_attached])
+	## forwarder — handy when diagnosing why capture timed out. Only when the
+	## editor's debugger is attached: a game started from the command line (a
+	## headless tool script, a CI run) has no editor to report to, and the line
+	## was noise at the top of every such run's output.
+	if EngineDebugger.is_active():
+		print("[godot_ai game_helper] registered mcp capture (debugger active=true, logger=%s)" % _logger_attached)
 	## Boot beacon so the editor side can confirm the autoload ran even
 	## if no screenshot was ever requested.
 	if EngineDebugger.is_active():

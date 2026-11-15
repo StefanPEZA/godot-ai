@@ -523,7 +523,7 @@ static func _fallback_gdscript_diagnostic(path: String, error_code: int, content
 	return {
 		"source": "editor",
 		"level": "error",
-		"text": "GDScript reload failed with error code %d." % error_code,
+		"text": "GDScript validation failed (%s, error %d), but the editor reported no message for this file; the line is a guess (the last non-empty line)." % [error_string(error_code), error_code],
 		"path": path,
 		"line": line,
 		"function": "GDScript::reload",
