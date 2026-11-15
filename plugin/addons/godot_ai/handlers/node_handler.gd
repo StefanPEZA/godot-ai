@@ -360,7 +360,11 @@ func reparent_node(params: Dictionary) -> Dictionary:
 		if prior_owner == null or prior_owner == node or node.is_ancestor_of(prior_owner):
 			continue
 		_undo_redo.add_do_method(child, "set_owner", scene_root)
-	_undo_redo.add_do_reference(node)
+	## No add_do_reference / add_undo_reference for `node`: UndoRedo frees a
+	## referenced object when that side's history is discarded, so reparent ->
+	## undo -> any new action freed a node that was back in the scene. A moved
+	## node lives in the tree in both states; only created/deleted nodes take
+	## a reference.
 	_undo_redo.add_undo_method(new_parent, "remove_child", node)
 	_undo_redo.add_undo_method(old_parent, "add_child", node, true)
 	_undo_redo.add_undo_method(old_parent, "move_child", node, old_idx)
@@ -370,7 +374,6 @@ func reparent_node(params: Dictionary) -> Dictionary:
 		## intentionally unowned descendant scene-owned on undo (#904).
 		var prior_owner: Node = child.owner
 		_undo_redo.add_undo_method(child, "set_owner", prior_owner)
-	_undo_redo.add_undo_reference(node)
 	_undo_redo.commit_action()
 
 	return {

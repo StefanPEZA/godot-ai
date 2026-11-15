@@ -707,6 +707,24 @@ func test_reparent_keeps_instance_internal_owner() -> void:
 
 ## Build a nested chain of throwaway Node3D test nodes under /Main, returning
 ## the deepest path and a teardown closure that unwinds each create via undo.
+func test_reparented_node_survives_undo_then_a_new_action() -> void:
+	## Regression: reparent registered do/undo references on the moved node.
+	## UndoRedo frees a do-referenced object when the redo history is
+	## discarded, so reparent -> undo -> any new action freed a node that was
+	## back in the scene.
+	var chain := _build_temp_chain(["_McpTestRefParent", "_McpTestRefLeaf"] as Array[String])
+	var scene_root := EditorInterface.get_edited_scene_root()
+	var leaf := scene_root.get_node("_McpTestRefParent/_McpTestRefLeaf")
+	_handler.reparent_node({"path": chain.leaf_path, "new_parent": "/Main"})
+	assert_true(editor_undo(_undo_redo), "undo the reparent")
+	var other := _handler.set_property({"path": "/Main/Camera3D", "property": "fov", "value": 80.0})
+	assert_has_key(other, "data")
+	assert_true(is_instance_valid(leaf), "the discarded redo entry must not free the node")
+	assert_ne(scene_root.get_node_or_null("_McpTestRefParent/_McpTestRefLeaf"), null)
+	editor_undo(_undo_redo)  # set_property
+	chain.teardown.call()
+
+
 func _build_temp_chain(names: Array[String]) -> Dictionary:
 	var parent_path := "/Main"
 	for name in names:
