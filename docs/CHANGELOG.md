@@ -5,6 +5,41 @@ this file at the release's exact source commit, and its "What's Changed"
 section lists every merged pull request; this file keeps the part worth
 reading. Release engineering: [docs/releasing.md](releasing.md).
 
+## Unreleased
+
+### Added
+
+- `scene_manage(op="skins_validate")` finds skinned meshes that won't deform
+  with their skeleton, such as a `-wheel` GLB import suffix that turns the
+  skeleton path into a VehicleWheel3D, and suggests the fix.
+- `scene_manage` `diff`, `checkpoint`, `checkpoint_list` and
+  `checkpoint_restore`: snapshot the edited scene and listed files, compare
+  against the saved file or a checkpoint, and roll back edits the undo history
+  cannot reach.
+- Script debugger ops in `game_manage`: `debugger_state`, `debugger_variables`,
+  `debugger_step`, `debugger_continue`, `debugger_pause`, `breakpoint_set` and
+  `breakpoint_clear`.
+- `game_manage(op="profile_capture")` samples per-frame performance of the
+  running game: frame-time percentiles, hitches, GPU and render-CPU time, and
+  node and memory growth.
+- `api_manage(op="search")` searches the engine API, with Godot 3 -> 4 rename
+  hints.
+- `node_manage` skeleton ops (`skeleton_bones`, `skeleton_set_pose`,
+  `skeleton_reset_pose`, `bone_attach`) and `project_manage` localization ops
+  (`localization_get`, `localization_csv_write`, `localization_register`,
+  `localization_set_locale`).
+- The `godot_ai/capture_all_editor_logs` project setting keeps every editor
+  warning and error in `logs_read(source=editor)`, not only project-script ones.
+
+### Fixed
+
+- Undoing a `node_manage(op="reparent")` and then making any other edit no
+  longer frees the moved node.
+- The fallback script diagnostic says validation failed with no editor message
+  and that its line is a guess.
+- The game helper's "registered mcp capture" line prints only when the editor's
+  debugger is attached.
+
 ## 4.6.2 (2026-12-15)
 
 ### Added
