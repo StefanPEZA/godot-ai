@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+# Pull updates from upstream (hi-godot/godot-ai main) into this fork's master,
+# then push master to origin. Stops on conflicts and leaves them for you.
+set -euo pipefail
+
+cd "$(git rev-parse --show-toplevel)"
+
+for remote in origin upstream; do
+  git remote get-url "$remote" >/dev/null 2>&1 || {
+    echo "Missing git remote '$remote'. See INSTALL.md." >&2
+    exit 1
+  }
+done
+
+if [ -n "$(git status --porcelain --untracked-files=no)" ]; then
+  echo "Uncommitted changes. Commit or stash them first." >&2
+  exit 1
+fi
+
+git fetch upstream --prune
+git checkout master
+git pull --ff-only origin master
+
+if git merge-base --is-ancestor upstream/main master; then
+  echo "Already up to date with upstream/main."
+else
+  git merge upstream/main -m "Merge upstream/main into master" || {
+    echo >&2
+    echo "Merge conflict. Resolve the files, 'git add' them, run 'git commit'," >&2
+    echo "then 'git push origin master'. Or undo with 'git merge --abort'." >&2
+    exit 1
+  }
+fi
+
+git push origin master
+echo "master is synced with upstream/main and pushed to origin."
