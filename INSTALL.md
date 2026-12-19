@@ -33,20 +33,20 @@ Pick a permanent folder. Your game projects will point at it.
 
 ```powershell
 # Windows PowerShell
-git clone git@github.com:StefanPEZA/godot-ai.git
+git clone https://github.com/StefanPEZA/godot-ai.git
 cd godot-ai
 .\script\setup-dev.ps1
 ```
 
 ```sh
 # macOS and Linux
-git clone git@github.com:StefanPEZA/godot-ai.git
+git clone https://github.com/StefanPEZA/godot-ai.git
 cd godot-ai
 script/setup-dev
 ```
 
 `setup-dev` creates `.venv`, installs the server dependencies and installs a git
-hook. Use `https://github.com/StefanPEZA/godot-ai.git` instead if you don't use SSH.
+hook. Use the SSH address `git@github.com:StefanPEZA/godot-ai.git` instead if you have an SSH key on GitHub.
 
 Also register the upstream repository once, so you can pull updates later
 (see [Updating](#updating)):
