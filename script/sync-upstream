@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Pull updates from upstream (hi-godot/godot-ai main) into this fork's master,
-# then push master to origin. Stops on conflicts and leaves them for you.
+# Pull updates from upstream (hi-godot/godot-ai main) into this fork's main,
+# then push main to origin. Stops on conflicts and leaves them for you.
 set -euo pipefail
 
 cd "$(git rev-parse --show-toplevel)"
@@ -18,19 +18,19 @@ if [ -n "$(git status --porcelain --untracked-files=no)" ]; then
 fi
 
 git fetch upstream --prune
-git checkout master
-git pull --ff-only origin master
+git checkout main
+git pull --ff-only origin main
 
-if git merge-base --is-ancestor upstream/main master; then
+if git merge-base --is-ancestor upstream/main main; then
   echo "Already up to date with upstream/main."
 else
-  git merge upstream/main -m "Merge upstream/main into master" || {
+  git merge upstream/main -m "Merge upstream/main into main" || {
     echo >&2
     echo "Merge conflict. Resolve the files, 'git add' them, run 'git commit'," >&2
-    echo "then 'git push origin master'. Or undo with 'git merge --abort'." >&2
+    echo "then 'git push origin main'. Or undo with 'git merge --abort'." >&2
     exit 1
   }
 fi
 
-git push origin master
-echo "master is synced with upstream/main and pushed to origin."
+git push origin main
+echo "main is synced with upstream/main and pushed to origin."

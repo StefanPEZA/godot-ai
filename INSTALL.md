@@ -2,7 +2,7 @@
 
 This is the `StefanPEZA/godot-ai` fork of [hi-godot/godot-ai](https://github.com/hi-godot/godot-ai).
 It adds tools that upstream does not have yet (listed at the bottom). The default
-branch is `master`; it is upstream `main` plus the fork's changes.
+branch is `main`, which is upstream `main` plus the fork's changes (it is not upstream's `main`).
 
 Because these tools live in the fork's Python server, **run the server from your
 clone of this repo**, not from the Asset Store or the published PyPI package.
@@ -123,7 +123,7 @@ linked checkout.
 **Get the fork's latest changes** (for example from another machine):
 
 ```sh
-git pull origin master
+git pull origin main
 ```
 
 If `pyproject.toml` or `uv.lock` changed, re-run `script/setup-dev` (or
@@ -136,10 +136,10 @@ script/sync-upstream            # macOS, Linux, Git Bash
 .\script\sync-upstream.ps1      # Windows PowerShell
 ```
 
-It fetches `upstream/main`, merges it into `master`, and pushes `master` to your
+It fetches `upstream/main`, merges it into `main`, and pushes `main` to your
 fork. It refuses to start with uncommitted changes. If the merge conflicts, it
 stops and leaves the conflict for you to resolve. Fix the files, `git add` them,
-run `git commit`, then `git push origin master`. To undo a half-finished merge,
+run `git commit`, then `git push origin main`. To undo a half-finished merge,
 run `git merge --abort`.
 
 ## Troubleshooting
